@@ -218,7 +218,8 @@ h1.title, .title-lg {
   box-shadow: var(--shadow-hero);
 }
 .stat-hero.hero-main { margin: var(--space-1) var(--space-4) 0; min-height: var(--hero-min-h); }
-.stat-hero.hero-main .hero-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-hero.hero-main .hero-sub { white-space: nowrap; }
+.stat-hero.hero-main .hero-nom { margin-top: 1px; font-size: var(--fs-micro); }
 .ritirare-summary {
   margin: var(--space-1) var(--space-4) 0;
   padding: 0 var(--space-4);

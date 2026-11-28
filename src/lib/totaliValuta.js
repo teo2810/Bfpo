@@ -1,5 +1,5 @@
 /** Totali nominale, netto a scadenza e somma complessiva (attivi + ritirati). */
-import { quoteBond, nominaleEUR, amountToEur, normalizeValuta } from './quote.js';
+import { quoteBond, nominaleEUR, amountToEur, normalizeValuta, formatLire, formatEUR } from './quote.js';
 import { isRitirato } from './ritirati.js';
 
 function toNum(v) {
@@ -126,4 +126,39 @@ export function riepilogoDaRitirare(bonds) {
     nominale: round2(nominale),
     interessi: round2(netto - nominale),
   };
+}
+
+/** Intero o un decimale in italiano (1, 1,5, 12,3). */
+function fmtItShort(n) {
+  const r = Math.round(Number(n) * 10) / 10;
+  if (Number.isInteger(r)) return String(Math.trunc(r)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return String(r).replace('.', ',');
+}
+
+/** Lire compatte per la hero: «L. 1 mln», «L. 1,5 mln»; sotto il milione resta formatLire. */
+export function formatLireBreve(value) {
+  const n = Math.round(Number(value) || 0);
+  const sign = n < 0 ? '-' : '';
+  const abs = Math.abs(n);
+  if (abs >= 1_000_000_000) return `L. ${sign}${fmtItShort(abs / 1_000_000_000)} mld`;
+  if (abs >= 1_000_000) return `L. ${sign}${fmtItShort(abs / 1_000_000)} mln`;
+  return `${sign}${formatLire(abs)}`.replace(/^-L\. /, 'L. -');
+}
+
+/** Euro compatti: senza centesimi se interi («2.500 €»). */
+export function formatEurBreve(value) {
+  const n = Math.round((Number(value) || 0) * 100) / 100;
+  if (Number.isInteger(n)) {
+    const sign = n < 0 ? '-' : '';
+    return `${sign}${String(Math.abs(Math.trunc(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €`;
+  }
+  return formatEUR(n);
+}
+
+/** Nominale ITL/EUR in una riga breve («L. 1 mln · 2.500 €»). */
+export function formatNominaleBreve({ hasITL, hasEUR, nominaleItl, nominaleEur } = {}) {
+  const parts = [];
+  if (hasITL) parts.push(formatLireBreve(nominaleItl));
+  if (hasEUR) parts.push(formatEurBreve(nominaleEur));
+  return parts.join(' · ');
 }

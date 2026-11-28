@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { quoteBond, formatEUR, formatLire, formatDate, formatPct, formatPctInt, daysUntil, maturazione, nominaleEUR, valoreScadenzaEUR } from '../lib/quote.js';
 import { isRitirato, riepilogoRitirati } from '../lib/ritirati.js';
-import { riepilogoComplessivo, riepilogoDaRitirare } from '../lib/totaliValuta.js';
+import { riepilogoComplessivo, riepilogoDaRitirare, formatNominaleBreve } from '../lib/totaliValuta.js';
 import { savePortfolio, assignBondsToPortfolio } from '../lib/db.js';
 import IncludiBuoni from '../components/IncludiBuoni.jsx';
 import SheetBack from '../components/SheetBack.jsx';
@@ -326,8 +326,10 @@ export default function Home({
                 <h1 className="title hero-title">{titleOverride || 'Portafoglio'}</h1>
                 <p className="hero-sub">{subtitleOverride || 'Buoni di questo portafoglio.'}</p>
               </>
-            ) : (
+            ) : vistaRitirati ? (
               <p className="hero-hello">Ciao,</p>
+            ) : (
+              <p className="hero-hello" data-testid="hero-etichetta">Totale buoni</p>
             )}
             {vistaRitirati ? (
               <>
@@ -337,10 +339,14 @@ export default function Home({
             ) : (
               <>
                 <p className="value is-stima" data-testid="totale">{formatEUR(comp.somma)}</p>
-                <p className="hero-sub" data-testid="hero-delta" title={detValute ? `Nominale ${detValute}` : undefined}>
+                <p className="hero-sub" data-testid="hero-delta">
                   interessi {signedEUR(comp.deltaInteressi)}
-                  {detValute ? ` · ${detValute}` : ''}
                 </p>
+                {detValute && !onBack ? (
+                  <p className="hero-sub hero-nom" data-testid="hero-valute-det" title={`Nominale ${detValute}`}>
+                    {formatNominaleBreve(comp)}
+                  </p>
+                ) : null}
               </>
             )}
           </div>
