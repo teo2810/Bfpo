@@ -306,8 +306,9 @@ h1.title, .title-lg {
 }
 .ring-text span {
   margin-top: 2px; font-size: var(--fs-ring-caption); font-weight: var(--fw-semibold); letter-spacing: 0;
-  text-transform: uppercase; color: var(--on-brand-muted); max-width: 100%;
-  overflow: hidden; white-space: nowrap; line-height: 1.1;
+  text-transform: uppercase; color: var(--on-brand-muted);
+  display: block; width: min-content; max-width: 100%; align-self: center;
+  overflow: hidden; white-space: normal; line-height: 1.1; text-align: center;
 }
 
 .split-bar { display: flex; gap: 3px; height: 6px; margin: var(--space-4) 0 var(--space-3); }
@@ -1061,3 +1062,17 @@ h1.title, .title-lg {
 .tl-track .tli-elenco { margin-top: 6px; gap: 4px; }
 .tl-track .tli-card, .tl-track .tli-bundle { padding: 10px 14px; margin-bottom: 8px; }
 .tli.past .tli-bundle { padding: 10px 14px; margin-bottom: 8px; }
+
+
+@media (min-width: 860px) {
+  .screen:has(.stat-hero.hero-main),
+  .screen:has(.scad-riga) {
+    padding-top: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .stat-hero.hero-main,
+  .scad-riga {
+    margin: 8px 32px 0;
+  }
+}

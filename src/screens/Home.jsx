@@ -410,7 +410,7 @@ export default function Home({
               stroke={nextDays != null && nextDays < 0 ? 'var(--coral)' : 'var(--ring)'}
             />
           ) : (
-            <Ring value={matTot} label={matTot == null ? '—' : `${pct(matTot)}%`} caption="int. fatti" />
+            <Ring value={matTot} label={matTot == null ? '—' : `${pct(matTot)}%`} caption="interessi maturati" />
           )}
         </div>
         <div className="split-bar" aria-hidden="true">
