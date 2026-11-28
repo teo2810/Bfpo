@@ -1,4 +1,4 @@
-/** Totali nominale e netto a scadenza, distinti per valuta (ITL / EUR) e in euro. */
+/** Totali nominale, netto a scadenza e somma complessiva (attivi + ritirati). */
 import { quoteBond, nominaleEUR, amountToEur, normalizeValuta } from './quote.js';
 import { isRitirato } from './ritirati.js';
 
@@ -67,4 +67,63 @@ export function riepilogoValute(bonds) {
   out.nominale.totaleEUR = round2(out.nominale.totaleEUR);
   out.nettoScadenza.totaleEUR = round2(out.nettoScadenza.totaleEUR);
   return out;
+}
+
+/**
+ * Somma di tutti i buoni, ritirati compresi:
+ * incassato dei ritirati + netto a scadenza degli attivi, in euro.
+ * `deltaInteressi` = somma − nominale complessivo (stesso insieme, ritirati inclusi).
+ * `incassato` / `nettoAttivi` alimentano la barra già ritirato / ancora in essere.
+ */
+export function riepilogoComplessivo(bonds) {
+  const list = bonds || [];
+  const attivi = list.filter((b) => !isRitirato(b));
+  const ritirati = list.filter(isRitirato);
+  const valute = riepilogoValute(attivi);
+  let incassato = 0;
+  let nominaleRit = 0;
+  let nomItl = valute.nominale.itl;
+  let nomEur = valute.nominale.eur;
+  for (const b of ritirati) {
+    incassato += toNum(b.importoIncassato);
+    nominaleRit += nominaleEUR(b);
+    if (normalizeValuta(b.valuta) === 'ITL') {
+      nomItl += toNum(b.nominale);
+    } else {
+      nomEur += toNum(b.nominale);
+    }
+  }
+  const nettoAttivi = valute.nettoScadenza.totaleEUR;
+  const somma = round2(incassato + nettoAttivi);
+  const nominale = round2(valute.nominale.totaleEUR + nominaleRit);
+  const incassatoR = round2(incassato);
+  return {
+    somma,
+    nominale,
+    deltaInteressi: round2(somma - nominale),
+    incassato: incassatoR,
+    nettoAttivi: round2(nettoAttivi),
+    pctIncassato: somma > 0 ? incassatoR / somma : 0,
+    hasITL: nomItl > 0 || valute.hasITL,
+    hasEUR: nomEur > 0 || valute.hasEUR,
+    nominaleItl: Math.round(nomItl),
+    nominaleEur: round2(nomEur),
+  };
+}
+
+/** Riepilogo compatto per i buoni «da ritirare» (insieme già filtrato). */
+export function riepilogoDaRitirare(bonds) {
+  const list = (bonds || []).filter((b) => !isRitirato(b));
+  let netto = 0;
+  let nominale = 0;
+  for (const b of list) {
+    netto += valoreNettoAScadenza(b).eur;
+    nominale += nominaleEUR(b);
+  }
+  return {
+    count: list.length,
+    netto: round2(netto),
+    nominale: round2(nominale),
+    interessi: round2(netto - nominale),
+  };
 }

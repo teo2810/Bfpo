@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { quoteBond, formatEUR, formatLire, formatDate, formatPct, formatPctInt, daysUntil, maturazione, nominaleEUR, valoreScadenzaEUR } from '../lib/quote.js';
 import { isRitirato, riepilogoRitirati } from '../lib/ritirati.js';
-import { riepilogoValute } from '../lib/totaliValuta.js';
+import { riepilogoComplessivo, riepilogoDaRitirare } from '../lib/totaliValuta.js';
 import { savePortfolio, assignBondsToPortfolio } from '../lib/db.js';
 import IncludiBuoni from '../components/IncludiBuoni.jsx';
 import SheetBack from '../components/SheetBack.jsx';
 import { BackIcon } from '../components/icons.jsx';
 import { chromeOf } from '../components/icons.jsx';
 import Ring from '../components/Ring.jsx';
-import HeroValute from '../components/HeroValute.jsx';
 
 export function urgencyOf(bond, now = new Date()) {
   const dScad = daysUntil(bond.dataScadenza, now);
@@ -218,11 +217,8 @@ export default function Home({
       .sort((a, b) => String(b.bond.dataRimborso || '').localeCompare(String(a.bond.dataRimborso || '')));
   }, [bonds]);
   const recap = useMemo(() => riepilogoRitirati(bonds), [bonds]);
-  const valute = useMemo(() => riepilogoValute(bonds), [bonds]);
+  const comp = useMemo(() => riepilogoComplessivo(bonds), [bonds]);
 
-  const totale = enriched.reduce((sum, e) => sum + e.quote.valore, 0);
-  const capitale = enriched.reduce((sum, e) => sum + nominaleEUR(e.bond), 0);
-  const interessi = totale - capitale;
   const sorted = [...enriched].sort(byCriticalDays);
 
   // Maturazione complessiva: interessi maturati / interessi a scadenza (solo buoni stimabili).
@@ -250,6 +246,13 @@ export default function Home({
     if (filter === 'ritirare') return e.urgency.level !== 'ok';
     return true;
   })).filter(inPf);
+  const vistaRitirare = filter === 'ritirare';
+  const daRitirare = useMemo(() => riepilogoDaRitirare(visible.map((e) => e.bond)), [visible]);
+  const signedEUR = (n) => (n > 0 ? `+${formatEUR(n)}` : formatEUR(n));
+  const detValute = [
+    comp.hasITL ? formatLire(comp.nominaleItl) : null,
+    comp.hasEUR ? formatEUR(comp.nominaleEur) : null,
+  ].filter(Boolean).join(' + ');
 
   const notVerified =
     lastOpenedPrevious && (Date.now() - new Date(lastOpenedPrevious).getTime()) / 86400000 > 90;
@@ -306,6 +309,13 @@ export default function Home({
         </div>
       )}
 
+      {vistaRitirare && !onBack ? (
+        <div className="ritirare-summary" data-testid="ritirare-riepilogo">
+          {daRitirare.count === 0
+            ? 'Nessun buono da ritirare'
+            : `${daRitirare.count === 1 ? '1 buono' : `${daRitirare.count} buoni`} · netto ${formatEUR(daRitirare.netto)} · interessi ${signedEUR(daRitirare.interessi)}`}
+        </div>
+      ) : (
       <header className="stat-hero hero-main" data-testid="home-hero">
         {LEAF}{LEAF2}
         <div className="hero-top">
@@ -326,8 +336,11 @@ export default function Home({
               </>
             ) : (
               <>
-                <p className="value is-stima" data-testid="totale">{formatEUR(totale)}</p>
-                <p className="hero-sub">totale stimato</p>
+                <p className="value is-stima" data-testid="totale">{formatEUR(comp.somma)}</p>
+                <p className="hero-sub" data-testid="hero-delta" title={detValute ? `Nominale ${detValute}` : undefined}>
+                  interessi {signedEUR(comp.deltaInteressi)}
+                  {detValute ? ` · ${detValute}` : ''}
+                </p>
               </>
             )}
           </div>
@@ -357,8 +370,8 @@ export default function Home({
             )
           ) : (
             <>
-              <span className="cap" style={{ flex: Math.max(capitale, 0.0001) }} />
-              <span className="int" style={{ flex: Math.max(interessi, 0.0001) }} />
+              <span className="cap" style={{ flex: Math.max(comp.incassato, 0.0001) }} data-testid="barra-incassato" />
+              <span className="int" style={{ flex: Math.max(comp.nettoAttivi, 0.0001) }} data-testid="barra-in-essere" />
             </>
           )}
         </div>
@@ -377,18 +390,20 @@ export default function Home({
           ) : (
             <>
               <div>
-                <div className="leg-name"><span className="dot cap" />Capitale</div>
-                <div className="leg-val">{formatEUR(capitale)}</div>
+                <div className="leg-name"><span className="dot cap" />Incassato</div>
+                <div className="leg-val" data-testid="hero-incassato">
+                  {formatEUR(comp.incassato)}{comp.incassato > 0 && comp.nettoAttivi > 0 ? ` · ${formatPctInt(comp.pctIncassato)}` : ''}
+                </div>
               </div>
               <div>
-                <div className="leg-name"><span className="dot int" />Interessi</div>
-                <div className="leg-val">{formatEUR(interessi)}</div>
+                <div className="leg-name"><span className="dot int" />In essere</div>
+                <div className="leg-val" data-testid="hero-in-essere">{formatEUR(comp.nettoAttivi)}</div>
               </div>
             </>
           )}
         </div>
-        {!vistaRitirati && <HeroValute riepilogo={valute} />}
       </header>
+      )}
 
       {bonds.length === 0 ? (
         <div className="body-pad screen-col">
