@@ -130,6 +130,13 @@
   --coral: #e25c5c;
   --coral-bg: #f8ddd9;
   --coral-ink: #a83838;  /* AA su #F6DDDB */
+  /* Badge scadenza: scaduto corallo, in scadenza (≤90 gg) ambra, lontano neutro. */
+  --pill-scaduto-bg: var(--coral-bg);
+  --pill-scaduto-ink: var(--coral-ink);
+  --pill-scadenza-bg: var(--amber-bg);
+  --pill-scadenza-ink: #8a5410; /* AA (≥4.5) su amber-bg; --amber-ink è 2.8:1 */
+  --pill-lontano-bg: var(--surface-strong);
+  --pill-lontano-ink: var(--text-1);
   --violet: #7e62c4;
   --violet-bg: #e8e0f6;
   --violet-ink: #7e62c4;
@@ -162,4 +169,10 @@
   --amber-bg: #3a2e18;
   --coral-bg: #3a2422;
   --violet-bg: #2a2440;
+  --pill-scaduto-bg: var(--coral-bg);
+  --pill-scaduto-ink: #f0a194;
+  --pill-scadenza-bg: var(--amber-bg);
+  --pill-scadenza-ink: #e0c07a;
+  --pill-lontano-bg: var(--surface-strong);
+  --pill-lontano-ink: var(--text-1);
 }

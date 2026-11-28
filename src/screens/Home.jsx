@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { quoteBond, formatEUR, formatLire, formatDate, formatPct, formatPctInt, daysUntil, maturazione, nominaleEUR, valoreScadenzaEUR } from '../lib/quote.js';
 import { isRitirato, riepilogoRitirati } from '../lib/ritirati.js';
 import { riepilogoComplessivo, riepilogoDaRitirare, formatNominaleBreve, valoreNettoAScadenza, conteggioBuoni } from '../lib/totaliValuta.js';
+import { livelloScadenza } from '../lib/scadenze.js';
 import { savePortfolio, assignBondsToPortfolio } from '../lib/db.js';
 import IncludiBuoni from '../components/IncludiBuoni.jsx';
 import SheetBack from '../components/SheetBack.jsx';
@@ -21,12 +22,13 @@ export function urgencyOf(bond, now = new Date()) {
       criticalDays: dPres,
     };
   }
-  if (dScad != null && dScad <= 90) {
-    return {
-      level: 'warn',
-      label: dScad < 0 ? `Scaduto da ${gg(-dScad)}` : dScad === 0 ? 'Scade oggi' : `Scadenza tra ${gg(dScad)}`,
-      criticalDays: dScad,
-    };
+  // Soglia 90 giorni: scaduto = corallo, in scadenza (oggi–90 gg) = ambra, oltre = niente badge.
+  if (dScad != null) {
+    const lv = livelloScadenza(dScad);
+    if (lv === 'scaduto') return { level: 'scaduto', label: `Scaduto da ${gg(-dScad)}`, criticalDays: dScad };
+    if (lv === 'warn') {
+      return { level: 'warn', label: dScad === 0 ? 'Scade oggi' : `Scadenza tra ${gg(dScad)}`, criticalDays: dScad };
+    }
   }
   // Prossima data rilevante ancora futura (la scadenza passata non conta più).
   const future = [dScad, dPres].filter((d) => d != null && d >= 0);
@@ -408,7 +410,7 @@ export default function Home({
               stroke={nextDays != null && nextDays < 0 ? 'var(--coral)' : 'var(--ring)'}
             />
           ) : (
-            <Ring value={matTot} label={matTot == null ? '—' : `${pct(matTot)}%`} caption="maturato" />
+            <Ring value={matTot} label={matTot == null ? '—' : `${pct(matTot)}%`} caption="int. fatti" />
           )}
         </div>
         <div className="split-bar" aria-hidden="true">
