@@ -380,6 +380,7 @@ h1.title, .title-lg {
 /* Pillole / badge (urgenza: corallo / ambra come nel mockup) */
 .pill {
   display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+  flex-shrink: 0;
   font-size: var(--fs-micro); font-weight: var(--fw-bold); padding: 3px var(--space-2); border-radius: var(--radius-pill);
   background: #e4e2dc; color: #5a5853; white-space: nowrap; margin: 8px 0 0 50px;
 }
@@ -547,10 +548,10 @@ h1.title, .title-lg {
 .tli-card:active { transform: scale(0.985); }
 .tli.next .tli-card { background: var(--next-bg); box-shadow: none; }
 .tli.past .tli-card { background: transparent; box-shadow: none; padding: 8px 0 16px; margin-bottom: 0; }
-.tli-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
-.tli-date { font-size: 15px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.tli-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; min-width: 0; }
+.tli-date { font-size: 15px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; min-width: 0; }
 .tli.past .tli-date { color: #8a8780; }
-.tli-name { font-weight: 700; font-size: 13.5px; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tli-name { display: block; font-weight: 700; font-size: 13.5px; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tli-meta { font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 2px; }
 .tli.past .tli-name, .tli.past .tli-meta { color: #8d8a84; }
 .tli-head .pill { margin-top: 0; }
@@ -1079,3 +1080,13 @@ h1.title, .title-lg {
     padding: var(--space-4) 32px;
   }
 }
+
+
+/* v23: i badge non si troncano; i titoli lunghi (es. Minori) non allargano la card oltre il viewport. */
+.tli { min-width: 0; max-width: 100%; }
+.tli-card, .tli-bundle, .tli-elenco, .tli-elenco > li, .tli-line, .tli-line-main {
+  min-width: 0;
+  max-width: 100%;
+}
+.tli-meta { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amount-col { flex-shrink: 0; }
