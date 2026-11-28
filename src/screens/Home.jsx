@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { quoteBond, formatEUR, formatLire, formatDate, formatPct, formatPctInt, daysUntil, maturazione, nominaleEUR, valoreScadenzaEUR } from '../lib/quote.js';
 import { isRitirato, riepilogoRitirati } from '../lib/ritirati.js';
-import { riepilogoComplessivo, riepilogoDaRitirare, formatNominaleBreve } from '../lib/totaliValuta.js';
+import { riepilogoComplessivo, riepilogoDaRitirare, formatNominaleBreve, valoreNettoAScadenza, conteggioBuoni } from '../lib/totaliValuta.js';
 import { savePortfolio, assignBondsToPortfolio } from '../lib/db.js';
 import IncludiBuoni from '../components/IncludiBuoni.jsx';
 import SheetBack from '../components/SheetBack.jsx';
@@ -67,7 +67,7 @@ const PF_COLORS = [
 const LONG_MS = 450;
 const MOVE_PX = 8;
 
-function BondRow({ bond, quote, urgency, portfolio, mat, onOpen, ritirato = false, selecting = false, selected = false, onToggle, onLongPress }) {
+function BondRow({ bond, quote, urgency, portfolio, mat, onOpen, ritirato = false, selecting = false, selected = false, onToggle, onLongPress, compact = false, netto }) {
   const { tone, Icon } = chromeOf(bond, portfolio);
   const p = pct(mat);
   const who = bond.intestatari?.length ? bond.intestatari.join(' e ') : 'Nessun intestatario';
@@ -108,7 +108,7 @@ function BondRow({ bond, quote, urgency, portfolio, mat, onOpen, ritirato = fals
   return (
     <button
       type="button"
-      className={`row bond-row${selecting ? ' is-selecting' : ''}${selected ? ' is-selected' : ''}`}
+      className={`row bond-row${compact ? ' is-compact' : ''}${selecting ? ' is-selecting' : ''}${selected ? ' is-selected' : ''}`}
       data-testid={`bond-row-${bond.id}`}
       aria-pressed={selecting ? selected : undefined}
       onClick={onClick}
@@ -128,7 +128,7 @@ function BondRow({ bond, quote, urgency, portfolio, mat, onOpen, ritirato = fals
       )}
       <span className="bond-main">
       <span className="bond-top">
-        <span className="tile" aria-hidden="true"><Icon size={20} /></span>
+        {!compact && <span className="tile" aria-hidden="true"><Icon size={20} /></span>}
         <span className="left">
           <span className="name">{
             ritirato && !bond.serie
@@ -136,6 +136,7 @@ function BondRow({ bond, quote, urgency, portfolio, mat, onOpen, ritirato = fals
               : (bond.numero ? `${bond.serie || 'Buono'} · n. ${bond.numero}` : (bond.serie || 'Buono'))
           }</span>
           <span className="meta">{who}</span>
+          {!compact && (
           <span className={`pf-tag${portfolio ? '' : ' is-none'}`} data-testid="bond-pf">
             {portfolio ? (
               <>
@@ -144,6 +145,7 @@ function BondRow({ bond, quote, urgency, portfolio, mat, onOpen, ritirato = fals
               </>
             ) : '—'}
           </span>
+          )}
         </span>
         <span className="amount-col">
           {ritirato ? (
@@ -153,25 +155,55 @@ function BondRow({ bond, quote, urgency, portfolio, mat, onOpen, ritirato = fals
             </>
           ) : (
             <>
-              <span className="amount">{formatEUR(quote.valore)}</span>
-              {quote.valuta === 'ITL' && <span className="amount-sub" data-testid="importo-lire">da {formatLire(bond.nominale)}</span>}
+              <span className="amount">{formatEUR(compact && netto != null ? netto : quote.valore)}</span>
+              {!compact && quote.valuta === 'ITL' && <span className="amount-sub" data-testid="importo-lire">da {formatLire(bond.nominale)}</span>}
+              {compact && urgency.label && <span className={`pill ${urgency.level}`}>{urgency.label}</span>}
             </>
           )}
         </span>
       </span>
-      {!ritirato && p != null && (
+      {!compact && !ritirato && p != null && (
         <span className="mat" title="Maturazione stimata">
           <span className="mat-track"><i style={{ width: `${p}%` }} /></span>
           <span className="mat-pct pc">{p}%</span>
         </span>
       )}
-      {!ritirato && urgency.label && <span className={`pill ${urgency.level}`}>{urgency.label}</span>}
+      {!compact && !ritirato && urgency.label && <span className={`pill ${urgency.level}`}>{urgency.label}</span>}
       </span>
     </button>
   );
 }
 
+const DOT_MAX = 12;
+
+function formatDataBreve(value) {
+  return formatDate(value).replace(/\s+\d{4}$/, '');
+}
+
+function HeroConteggio({ fatti, totale, etichetta, tono = 'cap' }) {
+  if (totale <= 0) return null;
+  const testo = `${etichetta} ${fatti} di ${totale} ${totale === 1 ? 'buono' : 'buoni'}`;
+  const puntini = totale <= DOT_MAX;
+  return (
+    <div className="hero-count" data-testid="hero-conteggio" title={testo}>
+      {puntini ? (
+        <span className="hero-count-dots" aria-hidden="true">
+          {Array.from({ length: totale }, (_, i) => (
+            <i key={i} className={i < fatti ? `on ${tono}` : ''} />
+          ))}
+        </span>
+      ) : (
+        <span className={`hero-count-bar ${tono}`} aria-hidden="true">
+          <i style={{ width: `${Math.min(100, (fatti / totale) * 100)}%` }} />
+        </span>
+      )}
+      <span className="hero-count-lab">{testo}</span>
+    </div>
+  );
+}
+
 export default function Home({
+
   bonds,
   portfolios,
   lastOpenedPrevious,
@@ -248,11 +280,17 @@ export default function Home({
   })).filter(inPf);
   const vistaRitirare = filter === 'ritirare';
   const daRitirare = useMemo(() => riepilogoDaRitirare(visible.map((e) => e.bond)), [visible]);
+  const conta = useMemo(() => conteggioBuoni(bonds), [bonds]);
   const signedEUR = (n) => (n > 0 ? `+${formatEUR(n)}` : formatEUR(n));
   const detValute = [
     comp.hasITL ? formatLire(comp.nominaleItl) : null,
     comp.hasEUR ? formatEUR(comp.nominaleEur) : null,
   ].filter(Boolean).join(' + ');
+  const detValuteDr = [
+    daRitirare.hasITL ? formatLire(daRitirare.nominaleItl) : null,
+    daRitirare.hasEUR ? formatEUR(daRitirare.nominaleEur) : null,
+  ].filter(Boolean).join(' + ');
+  const nextDays = daRitirare.nextScadenza != null ? daysUntil(daRitirare.nextScadenza) : null;
 
   const notVerified =
     lastOpenedPrevious && (Date.now() - new Date(lastOpenedPrevious).getTime()) / 86400000 > 90;
@@ -309,13 +347,6 @@ export default function Home({
         </div>
       )}
 
-      {vistaRitirare && !onBack ? (
-        <div className="ritirare-summary" data-testid="ritirare-riepilogo">
-          {daRitirare.count === 0
-            ? 'Nessun buono da ritirare'
-            : `${daRitirare.count === 1 ? '1 buono' : `${daRitirare.count} buoni`} · netto ${formatEUR(daRitirare.netto)} · interessi ${signedEUR(daRitirare.interessi)}`}
-        </div>
-      ) : (
       <header className="stat-hero hero-main" data-testid="home-hero">
         {LEAF}{LEAF2}
         <div className="hero-top">
@@ -329,12 +360,24 @@ export default function Home({
             ) : vistaRitirati ? (
               <p className="hero-hello">Ciao,</p>
             ) : (
-              <p className="hero-hello" data-testid="hero-etichetta">Totale buoni</p>
+              <p className="hero-hello" data-testid="hero-etichetta">{vistaRitirare ? 'Da ritirare' : 'Totale buoni'}</p>
             )}
             {vistaRitirati ? (
               <>
                 <p className="value is-stima" data-testid="totale-incassato">{formatEUR(recap.incassato)}</p>
                 <p className="hero-sub">totale incassato</p>
+              </>
+            ) : vistaRitirare ? (
+              <>
+                <p className="value is-stima" data-testid="ritirare-netto">{formatEUR(daRitirare.netto)}</p>
+                <p className="hero-sub" data-testid="hero-delta">
+                  {daRitirare.count === 0 ? 'Nessun buono da ritirare' : `interessi ${signedEUR(daRitirare.interessi)}`}
+                </p>
+                {detValuteDr ? (
+                  <p className="hero-sub hero-nom" data-testid="hero-valute-det" title={`Nominale ${detValuteDr}`}>
+                    Nominale {formatNominaleBreve(daRitirare)}
+                  </p>
+                ) : null}
               </>
             ) : (
               <>
@@ -344,7 +387,7 @@ export default function Home({
                 </p>
                 {detValute && !onBack ? (
                   <p className="hero-sub hero-nom" data-testid="hero-valute-det" title={`Nominale ${detValute}`}>
-                    {formatNominaleBreve(comp)}
+                    Nominale {formatNominaleBreve(comp)}
                   </p>
                 ) : null}
               </>
@@ -356,6 +399,13 @@ export default function Home({
               label={formatPctInt(recap.rendimento)}
               caption="resa"
               stroke={recap.differenza < 0 ? 'var(--coral)' : 'var(--ring)'}
+            />
+          ) : vistaRitirare ? (
+            <Ring
+              value={nextDays == null ? 0 : nextDays < 0 ? 1 : Math.max(0, 1 - nextDays / 90)}
+              label={daRitirare.nextScadenza ? formatDataBreve(daRitirare.nextScadenza) : '—'}
+              caption={nextDays == null ? 'prossima' : nextDays < 0 ? 'scaduta' : nextDays === 0 ? 'oggi' : 'prossima'}
+              stroke={nextDays != null && nextDays < 0 ? 'var(--coral)' : 'var(--ring)'}
             />
           ) : (
             <Ring value={matTot} label={matTot == null ? '—' : `${pct(matTot)}%`} caption="maturato" />
@@ -374,6 +424,11 @@ export default function Home({
                 <span className="int neg" style={{ flex: Math.max(-recap.differenza, 0.0001) }} />
               </>
             )
+          ) : vistaRitirare ? (
+            <>
+              <span className="cap" style={{ flex: Math.max(daRitirare.nominale, 0.0001) }} data-testid="barra-nominale" />
+              <span className="int" style={{ flex: Math.max(Math.max(daRitirare.interessi, 0), 0.0001) }} data-testid="barra-interessi" />
+            </>
           ) : (
             <>
               <span className="cap" style={{ flex: Math.max(comp.incassato, 0.0001) }} data-testid="barra-incassato" />
@@ -381,6 +436,14 @@ export default function Home({
             </>
           )}
         </div>
+        {!vistaRitirati && !onBack && (
+          <HeroConteggio
+            fatti={vistaRitirare ? conta.daRitirare : conta.ritirati}
+            totale={conta.totale}
+            etichetta={vistaRitirare ? 'Da ritirare' : 'Ritirati'}
+            tono={vistaRitirare ? 'int' : 'cap'}
+          />
+        )}
         <div className="hero-legend">
           {vistaRitirati ? (
             <>
@@ -391,6 +454,17 @@ export default function Home({
               <div>
                 <div className="leg-name"><span className={`dot int${recap.differenza < 0 ? ' neg' : ''}`} />Rendimento</div>
                 <div className="leg-val">{formatEUR(recap.differenza)}{recap.rendimento != null ? ` · ${formatPct(recap.rendimento)}` : ''}</div>
+              </div>
+            </>
+          ) : vistaRitirare ? (
+            <>
+              <div>
+                <div className="leg-name"><span className="dot cap" />Nominale</div>
+                <div className="leg-val" data-testid="ritirare-nominale">{formatEUR(daRitirare.nominale)}</div>
+              </div>
+              <div>
+                <div className="leg-name"><span className="dot int" />Interessi</div>
+                <div className="leg-val" data-testid="ritirare-interessi">{signedEUR(daRitirare.interessi)}</div>
               </div>
             </>
           ) : (
@@ -409,7 +483,6 @@ export default function Home({
           )}
         </div>
       </header>
-      )}
 
       {bonds.length === 0 ? (
         <div className="body-pad screen-col">
@@ -479,6 +552,8 @@ export default function Home({
                 key={e.bond.id}
                 {...e}
                 ritirato={vistaRitirati}
+                compact={vistaRitirare}
+                netto={vistaRitirare ? valoreNettoAScadenza(e.bond).eur : undefined}
                 portfolio={portfolioOf(e.bond.portafoglioId)}
                 onOpen={onOpenBond}
                 selecting={selecting && !vistaRitirati}

@@ -1,5 +1,5 @@
 /** Totali nominale, netto a scadenza e somma complessiva (attivi + ritirati). */
-import { quoteBond, nominaleEUR, amountToEur, normalizeValuta, formatLire, formatEUR } from './quote.js';
+import { quoteBond, nominaleEUR, amountToEur, normalizeValuta, formatLire, formatEUR, daysUntil } from './quote.js';
 import { isRitirato } from './ritirati.js';
 
 function toNum(v) {
@@ -116,15 +116,53 @@ export function riepilogoDaRitirare(bonds) {
   const list = (bonds || []).filter((b) => !isRitirato(b));
   let netto = 0;
   let nominale = 0;
+  let nomItl = 0;
+  let nomEur = 0;
+  let hasITL = false;
+  let hasEUR = false;
+  let nextScadenza = null;
   for (const b of list) {
     netto += valoreNettoAScadenza(b).eur;
     nominale += nominaleEUR(b);
+    if (normalizeValuta(b.valuta) === 'ITL') {
+      hasITL = true;
+      nomItl += toNum(b.nominale);
+    } else {
+      hasEUR = true;
+      nomEur += toNum(b.nominale);
+    }
+    const d = b.dataScadenza;
+    if (d && (nextScadenza == null || d < nextScadenza)) nextScadenza = d;
   }
   return {
     count: list.length,
     netto: round2(netto),
     nominale: round2(nominale),
     interessi: round2(netto - nominale),
+    hasITL,
+    hasEUR,
+    nominaleItl: Math.round(nomItl),
+    nominaleEur: round2(nomEur),
+    nextScadenza,
+  };
+}
+
+/** Attivo in scadenza o prescrizione entro 90 giorni (stessa soglia di urgencyOf). */
+export function isBuonoDaRitirare(bond, now = new Date()) {
+  if (isRitirato(bond)) return false;
+  const dPres = daysUntil(bond.dataPrescrizione, now);
+  if (dPres != null && dPres <= 90) return true;
+  const dScad = daysUntil(bond.dataScadenza, now);
+  return dScad != null && dScad <= 90;
+}
+
+/** Conteggio ritirati / da ritirare sul totale. */
+export function conteggioBuoni(bonds, now = new Date()) {
+  const list = bonds || [];
+  return {
+    totale: list.length,
+    ritirati: list.filter(isRitirato).length,
+    daRitirare: list.filter((b) => isBuonoDaRitirare(b, now)).length,
   };
 }
 
