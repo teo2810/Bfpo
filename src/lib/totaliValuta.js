@@ -31,6 +31,12 @@ export function valoreNettoAScadenza(bond) {
   return { nativo, eur: nominaleEUR(bond), valuta };
 }
 
+/** Importo mostrato in card/riga: netto a scadenza per gli attivi, incassato per i ritirati. */
+export function importoScheda(bond) {
+  if (isRitirato(bond)) return round2(toNum(bond.importoIncassato));
+  return round2(valoreNettoAScadenza(bond).eur);
+}
+
 /**
  * Somma i buoni attivi (esclude i ritirati).
  * `nominale.itl` / `nettoScadenza.itl` sono in lire intere.

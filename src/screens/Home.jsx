@@ -67,7 +67,7 @@ const PF_COLORS = [
 const LONG_MS = 450;
 const MOVE_PX = 8;
 
-function BondRow({ bond, quote, urgency, portfolio, mat, onOpen, ritirato = false, selecting = false, selected = false, onToggle, onLongPress, compact = false, netto }) {
+function BondRow({ bond, quote, urgency, portfolio, mat, onOpen, ritirato = false, selecting = false, selected = false, onToggle, onLongPress, compact = false }) {
   const { tone, Icon } = chromeOf(bond, portfolio);
   const p = pct(mat);
   const who = bond.intestatari?.length ? bond.intestatari.join(' e ') : 'Nessun intestatario';
@@ -155,7 +155,7 @@ function BondRow({ bond, quote, urgency, portfolio, mat, onOpen, ritirato = fals
             </>
           ) : (
             <>
-              <span className="amount">{formatEUR(compact && netto != null ? netto : quote.valore)}</span>
+              <span className="amount" data-testid="importo-netto">{formatEUR(valoreNettoAScadenza(bond).eur)}</span>
               {!compact && quote.valuta === 'ITL' && <span className="amount-sub" data-testid="importo-lire">da {formatLire(bond.nominale)}</span>}
               {compact && urgency.label && <span className={`pill ${urgency.level}`}>{urgency.label}</span>}
             </>
@@ -553,7 +553,6 @@ export default function Home({
                 {...e}
                 ritirato={vistaRitirati}
                 compact={vistaRitirare}
-                netto={vistaRitirare ? valoreNettoAScadenza(e.bond).eur : undefined}
                 portfolio={portfolioOf(e.bond.portafoglioId)}
                 onOpen={onOpenBond}
                 selecting={selecting && !vistaRitirati}
