@@ -970,7 +970,7 @@ h1.title, .title-lg {
 /* Scadenze v22: riga riassuntiva e linea del tempo verticale. */
 .scad-riga {
   margin: var(--space-1) var(--space-4) 0;
-  padding: 0 var(--space-4);
+  padding: var(--space-4);
   min-height: var(--ctrl-sm);
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
   background: var(--card);
@@ -1074,5 +1074,8 @@ h1.title, .title-lg {
   .stat-hero.hero-main,
   .scad-riga {
     margin: 8px 32px 0;
+  }
+  .scad-riga {
+    padding: var(--space-4) 32px;
   }
 }
