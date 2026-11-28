@@ -1,3 +1,5 @@
+/* Accessible visually-hidden text. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 * { box-sizing: border-box; scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
@@ -321,6 +323,45 @@ h1.title, .title-lg {
   margin-top: 2px; padding-left: 14px;
   font-size: var(--fs-ui); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums;
   letter-spacing: var(--ls-snug); color: var(--cream);
+}
+
+/* Variante A: tabella Nominale / Netto × Lire, Euro, Totale €. */
+.hero-fx { margin-top: var(--space-3); }
+.hero-fx table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.hero-fx th, .hero-fx td {
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  text-align: right; vertical-align: baseline;
+}
+.hero-fx th:first-child, .hero-fx td:first-child {
+  text-align: left; padding-left: 0; padding-right: var(--space-2);
+}
+.hero-fx thead th {
+  font-size: var(--fs-micro); font-weight: var(--fw-semibold);
+  letter-spacing: var(--ls-wide); text-transform: uppercase;
+  color: var(--on-brand-muted);
+}
+.hero-fx tbody th {
+  font-size: var(--fs-ui); font-weight: var(--fw-semibold); color: var(--on-brand-muted);
+}
+.hero-fx td {
+  font-size: var(--fs-ui); font-weight: var(--fw-semibold); color: var(--on-brand);
+  white-space: nowrap;
+}
+.hero-fx tr.tot th, .hero-fx tr.tot td {
+  font-weight: var(--fw-bold); color: var(--on-brand);
+  border-top: 1px solid rgba(246, 241, 232, 0.22);
+  padding-top: var(--space-2);
+}
+.hero-fx-note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-micro); font-weight: var(--fw-medium);
+  color: var(--on-brand-muted);
+}
+
+@media (min-width: 860px) {
+  .hero-fx table { width: auto; min-width: 22rem; }
+  .hero-fx th, .hero-fx td { padding-left: var(--space-6); }
+  .hero-fx th:first-child, .hero-fx td:first-child { padding-right: var(--space-6); }
 }
 .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
 .dot.cap { background: var(--gold); }

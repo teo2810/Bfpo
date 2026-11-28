@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { quoteBond, formatEUR, formatLire, formatDate, formatPct, formatPctInt, daysUntil, maturazione, nominaleEUR, valoreScadenzaEUR } from '../lib/quote.js';
 import { isRitirato, riepilogoRitirati } from '../lib/ritirati.js';
+import { riepilogoValute } from '../lib/totaliValuta.js';
 import { savePortfolio, assignBondsToPortfolio } from '../lib/db.js';
 import IncludiBuoni from '../components/IncludiBuoni.jsx';
 import SheetBack from '../components/SheetBack.jsx';
 import { BackIcon } from '../components/icons.jsx';
 import { chromeOf } from '../components/icons.jsx';
 import Ring from '../components/Ring.jsx';
+import HeroValute from '../components/HeroValute.jsx';
 
 export function urgencyOf(bond, now = new Date()) {
   const dScad = daysUntil(bond.dataScadenza, now);
@@ -216,6 +218,7 @@ export default function Home({
       .sort((a, b) => String(b.bond.dataRimborso || '').localeCompare(String(a.bond.dataRimborso || '')));
   }, [bonds]);
   const recap = useMemo(() => riepilogoRitirati(bonds), [bonds]);
+  const valute = useMemo(() => riepilogoValute(bonds), [bonds]);
 
   const totale = enriched.reduce((sum, e) => sum + e.quote.valore, 0);
   const capitale = enriched.reduce((sum, e) => sum + nominaleEUR(e.bond), 0);
@@ -384,6 +387,7 @@ export default function Home({
             </>
           )}
         </div>
+        {!vistaRitirati && <HeroValute riepilogo={valute} />}
       </header>
 
       {bonds.length === 0 ? (
