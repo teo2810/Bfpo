@@ -1193,8 +1193,9 @@ h1.title, .title-lg {
   align-items: center;
   justify-content: flex-start;
   gap: 4px;
-  width: 100%;
-  max-width: 100%;
+  width: var(--tl-year-ink-w, 100%);
+  max-width: var(--tl-year-ink-w, 100%);
+  margin-left: var(--tl-year-ink-left, 0px);
   box-sizing: border-box;
   font-size: var(--tl-lente-sum-size, 10px);
   font-weight: var(--fw-medium);

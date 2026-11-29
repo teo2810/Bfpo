@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 const frostRoots = new WeakMap();
 import { formatDate, formatEUR } from '../lib/quote.js';
-import { fitLenteSum, formatMirinoRiga, measureSumText, measureYearFourDigits } from '../lib/mirino.js';
+import { fitLenteSum, formatMirinoRiga, measureSumText, measureYearGlyphs } from '../lib/mirino.js';
 import { buildTimeline, groupTimelineByDay, nodiLineaTempo, sommaSopraMirino } from '../lib/scadenze.js';
 
 const gg = (n) => (n === 1 ? '1 giorno' : `${n} giorni`);
@@ -219,18 +219,33 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       const lenteH = parseFloat(cs.getPropertyValue('--tl-lente-size')) || 64;
       col.style.setProperty('--tl-mirino-y', `${Math.round(mid - lenteH / 2 - cBox.top)}px`);
       const inset = parseFloat(cs.getPropertyValue('--tl-lente-axis-inset')) || 16;
-      const padL = parseFloat(cs.getPropertyValue('--tl-lente-pad-left')) || 26;
-      const padR = parseFloat(cs.getPropertyValue('--tl-lente-pad-right')) || 12;
+      const pad = parseFloat(cs.getPropertyValue('--tl-lente-pad')) || 26;
       const anno = col.querySelector('[data-testid="tl-mirino-anno"]');
-      const yearW = measureYearFourDigits(anno);
-      const lenteW = yearW > 0 ? Math.ceil(yearW + padL + padR) : (parseFloat(cs.getPropertyValue('--tl-lente-width')) || 114);
+      const glyphs = measureYearGlyphs(anno, (anno?.textContent || '').trim() || '0000');
+      const inkW = glyphs.inkW || glyphs.boxW;
+      const padLcss = Math.max(0, pad - glyphs.leftBearing);
+      const padRcss = Math.max(0, pad - glyphs.rightBearing);
+      const lenteW = inkW > 0 ? Math.ceil(inkW + pad * 2) : (parseFloat(cs.getPropertyValue('--tl-lente-width')) || 124);
       const viewRight = Math.min(cBox.right, window.innerWidth) - cBox.left - 6;
+      const minClear = 8;
       let left = Math.max(6, axis - inset);
+      // Equal glyph padding stays; if the axis would touch the year, shift the lens
+      // so the year ink stays at least minClear past the axis.
+      if ((left + pad) - axis < minClear) {
+        left = Math.max(6, axis - pad + minClear);
+      }
       if (left + lenteW > viewRight) left = Math.max(6, viewRight - lenteW);
       col.style.setProperty('--tl-lente-left', `${Math.round(left)}px`);
       col.style.setProperty('--tl-lente-in-axis', `${Math.round(axis - left)}px`);
       col.style.setProperty('--tl-lente-width', `${Math.round(lenteW)}px`);
-      col.dataset.lenteYearW = String(Math.round(yearW));
+      col.style.setProperty('--tl-lente-pad-left', `${padLcss}px`);
+      col.style.setProperty('--tl-lente-pad-right', `${padRcss}px`);
+      col.style.setProperty('--tl-year-ink-w', `${inkW}px`);
+      col.style.setProperty('--tl-year-ink-left', `${glyphs.leftBearing}px`);
+      col.dataset.lenteYearW = String(inkW);
+      col.dataset.lenteInkLeft = String(glyphs.leftBearing);
+      col.dataset.lenteInkW = String(inkW);
+      col.dataset.lentePad = String(pad);
       const glass = 'blur(5px) saturate(1.4) brightness(1.05)';
       for (const el of col.querySelectorAll('.tl-lente')) {
         el.style.backdropFilter = glass;
@@ -384,12 +399,8 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
     const col = colRef.current;
     const sum = col?.querySelector('[data-testid="tl-mirino-sum"]');
     if (!col || !sum) return;
-    const cs = getComputedStyle(col);
-    const padL = parseFloat(cs.getPropertyValue('--tl-lente-pad-left')) || 26;
-    const padR = parseFloat(cs.getPropertyValue('--tl-lente-pad-right')) || 12;
-    const lente = col.querySelector('[data-testid="tl-mirino-lente"]');
-    const content = lente ? Math.max(0, lente.getBoundingClientRect().width - padL - padR) : 0;
-    if (content && Math.abs(content - sumBudget) > 0.5) setSumBudget(content);
+    const inkW = Number(col.dataset.lenteYearW) || Number.parseFloat(getComputedStyle(col).getPropertyValue('--tl-year-ink-w')) || 0;
+    if (inkW && Math.abs(inkW - sumBudget) > 0.5) setSumBudget(inkW);
     const run = () => fitLenteSum(sum);
     run();
     sum.addEventListener('tl-fit', run);
