@@ -57,6 +57,9 @@
   --tl-dot-ritirato: #9a968f;
   --tl-rail: 2px;
   --tl-axis: calc(var(--tl-gutter) + var(--tl-col) / 2);
+  --tl-lente-size: 64px;
+  --tl-lente-width: 168px;
+  --tl-lente-scale: 1.18;
   --tl-year-past: var(--text-1);
   --tl-month-past: var(--text-2);
   --hero-min-h: 198px;

@@ -1081,6 +1081,7 @@ h1.title, .title-lg {
   pointer-events: none;
 }
 
+/* Lente d'ingrandimento fissa sull'asse della timeline. */
 .tl-mirino {
   position: absolute;
   top: var(--tl-mirino-y, 50%);
@@ -1088,45 +1089,86 @@ h1.title, .title-lg {
   right: 0;
   z-index: 4;
   pointer-events: none;
-  transform: translateY(-11px);
-  height: 22px;
+  height: var(--tl-lente-size);
+  transform: translateY(-50%);
   overflow: visible;
 }
-.tl-mirino-lente {
+.tl-lente {
+  position: absolute;
+  left: var(--tl-mirino-x, var(--tl-axis));
+  top: 50%;
+  width: var(--tl-lente-width, var(--tl-lente-size));
+  height: var(--tl-lente-size);
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--cream) 12%, transparent);
+  box-shadow:
+    0 6px 16px -6px rgba(10, 70, 82, 0.4),
+    0 0 0 2px color-mix(in srgb, var(--petrol) 55%, #fff),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  z-index: 1;
+}
+.tl-mirino.is-future .tl-lente {
+  box-shadow:
+    0 6px 16px -6px rgba(10, 70, 82, 0.4),
+    0 0 0 2px color-mix(in srgb, var(--teal) 55%, #fff),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.tl-lente-clip {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--cream) 28%, transparent);
-  border-top: 1px solid color-mix(in srgb, var(--petrol) 22%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--petrol) 22%, transparent);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  border-radius: inherit;
+  overflow: hidden;
+  isolation: isolate;
+  transform: translateZ(0);
+  background: var(--bg-0);
 }
-.tl-mirino.is-future .tl-mirino-lente {
-  background: color-mix(in srgb, var(--teal) 10%, transparent);
-  border-top-color: color-mix(in srgb, var(--teal) 30%, transparent);
-  border-bottom-color: color-mix(in srgb, var(--teal) 30%, transparent);
+.tl-lente-clone {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+}
+.tl-lente-clone,
+.tl-lente-clone * {
+  animation: none !important;
+  transition: none !important;
+  pointer-events: none !important;
+}
+.tl-lente-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.06) 32%, transparent 55%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+  pointer-events: none;
+  z-index: 1;
+}
+.tl-mirino.is-plain .tl-lente-clone { display: none; }
+.tl-mirino.is-plain .tl-lente {
+  background: color-mix(in srgb, var(--cream) 52%, transparent);
+  backdrop-filter: blur(8px) saturate(1.15);
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
 }
 .tl-mirino-tacca {
   position: absolute;
   left: var(--tl-mirino-x, var(--tl-axis));
   top: 50%;
-  width: 14px;
-  height: 14px;
+  width: 2px;
+  height: 2px;
   transform: translate(-50%, -50%);
-  box-sizing: border-box;
-  border: 2px solid var(--petrol);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--cream) 55%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cream) 40%, transparent);
-  z-index: 1;
+  pointer-events: none;
+  z-index: 2;
 }
-.tl-mirino.is-future .tl-mirino-tacca { border-color: var(--teal); }
 .tl-mirino-pill {
   position: absolute;
-  left: auto;
-  right: var(--tl-pill-right, var(--space-3));
-  top: 0;
-  bottom: 0;
+  left: calc(var(--tl-mirino-x, var(--tl-axis)) + var(--tl-lente-size) / 2 + 8px);
+  right: auto;
+  top: 50%;
   width: max-content;
   max-width: min(240px, calc(100% - 72px));
   height: 22px;
@@ -1145,9 +1187,14 @@ h1.title, .title-lg {
   font-weight: var(--fw-medium);
   letter-spacing: var(--ls-ui);
   line-height: 1;
-  transform: translateY(var(--tl-pill-shift-y, 0px));
+  transform: translateY(calc(-50% + var(--tl-pill-shift-y, 0px)));
 }
-.tl-mirino.is-future .tl-mirino-pill {
+.tl-mirino-pill.is-end {
+  left: auto;
+  right: var(--tl-pill-right, var(--space-3));
+}
+.tl-mirino.is-future .tl-mirino-pill,
+.tl-mirino-pill.is-future {
   border-color: color-mix(in srgb, var(--teal) 28%, transparent);
   color: var(--petrol-deep);
 }
@@ -1189,10 +1236,10 @@ h1.title, .title-lg {
   min-width: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .tl-mirino-lente, .tl-mirino-tacca, .tl-mirino-pill { transition: none; }
+  .tl-lente, .tl-lente-glass, .tl-mirino-pill { transition: none; }
 }
-.tl-mirino-lente, .tl-mirino-tacca, .tl-mirino-pill {
-  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out);
+.tl-lente, .tl-lente-glass, .tl-mirino-pill {
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out), color 200ms var(--ease-out);
 }
 
 .tl-oggi-lab {

@@ -79,6 +79,7 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
   const trackRef = useRef(null);
   const oggiRef = useRef(null);
   const colRef = useRef(null);
+  const magnifyRef = useRef({ fill() {}, sync() {} });
   const [mirino, setMirino] = useState({
     incassato: 0, daRitirare: 0, inArrivo: 0, totale: 0, count: 0, afterOggi: false, when: '',
   });
@@ -177,6 +178,67 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       col.style.setProperty('--tl-mirino-y', `${Math.round(sBox.top + scroller.clientHeight * 0.5 - cBox.top)}px`);
       col.style.setProperty('--tl-pill-right', `${Math.max(8, Math.round(cBox.right - tBox.right) + 8)}px`);
     };
+    const cloneHost = () => col.querySelector('[data-testid="tl-mirino-clone"]');
+    const shadowOf = (host) => {
+      if (magnifyRef.current.host === host) return magnifyRef.current.root;
+      let root;
+      try {
+        root = host.attachShadow({ mode: 'closed' });
+      } catch {
+        return null;
+      }
+      magnifyRef.current.host = host;
+      magnifyRef.current.root = root;
+      return root;
+    };
+    const fillClone = () => {
+      const host = cloneHost();
+      if (!host) return;
+      const root = shadowOf(host);
+      if (!root) return;
+      root.replaceChildren();
+      const freeze = document.createElement('style');
+      freeze.textContent = '*{animation:none!important;transition:none!important;pointer-events:none!important}';
+      root.appendChild(freeze);
+      for (const sheet of document.querySelectorAll('link[rel="stylesheet"], style')) {
+        root.appendChild(sheet.cloneNode(true));
+      }
+      const copy = track.cloneNode(true);
+      copy.removeAttribute('id');
+      copy.removeAttribute('data-testid');
+      copy.setAttribute('aria-hidden', 'true');
+      copy.querySelectorAll('[id], [data-testid]').forEach((el) => {
+        el.removeAttribute('id');
+        el.removeAttribute('data-testid');
+      });
+      copy.querySelectorAll('[aria-live]').forEach((el) => el.removeAttribute('aria-live'));
+      root.appendChild(copy);
+    };
+    const cloneTrack = () => {
+      const host = cloneHost();
+      const root = host && magnifyRef.current.host === host ? magnifyRef.current.root : null;
+      return root ? root.querySelector('.tl-track') : null;
+    };
+    const syncMagnify = () => {
+      const host = cloneHost();
+      const lente = col.querySelector('[data-testid="tl-mirino-lente"]');
+      if (!host || !lente) return;
+      if (!cloneTrack()) fillClone();
+      const copy = cloneTrack();
+      if (!copy) return;
+      const hi = track.style.getPropertyValue('--tl-hi');
+      if (hi) copy.style.setProperty('--tl-hi', hi);
+      const lBox = lente.getBoundingClientRect();
+      const tBox = track.getBoundingClientRect();
+      const scale = parseFloat(getComputedStyle(col).getPropertyValue('--tl-lente-scale')) || 1.2;
+      const cx = lBox.left + lBox.width / 2;
+      const cy = lBox.top + lBox.height / 2;
+      const tx = (cx - lBox.left) + scale * (tBox.left - cx);
+      const ty = (cy - lBox.top) + scale * (tBox.top - cy);
+      host.style.width = `${Math.round(tBox.width)}px`;
+      host.style.height = `${Math.round(tBox.height)}px`;
+      host.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+    };
     const sync = () => {
       const y = sightY();
       const above = [];
@@ -223,6 +285,13 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       return out;
     };
     const pillHitsText = (pr) => {
+      const lente = col.querySelector('[data-testid="tl-mirino-lente"]');
+      if (lente) {
+        const r = lente.getBoundingClientRect();
+        const x = Math.max(0, Math.min(pr.right, r.right) - Math.max(pr.left, r.left));
+        const y = Math.max(0, Math.min(pr.bottom, r.bottom) - Math.max(pr.top, r.top));
+        if (x * y > 1) return true;
+      }
       for (const el of scroller.querySelectorAll(textSel)) {
         if (el.closest('[data-testid="tl-mirino"]')) continue;
         for (const r of textRects(el)) {
@@ -239,19 +308,29 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       const s = scroller.getBoundingClientRect();
       const shifts = [0];
       for (let i = 1; i <= 16; i++) shifts.push(-8 * i, 8 * i);
-      let chosen = 0;
-      for (const y of shifts) {
-        pill.style.setProperty('--tl-pill-shift-y', `${y}px`);
-        const pr = pill.getBoundingClientRect();
-        if (pr.top < s.top + 4 || pr.bottom > s.bottom - 4) continue;
-        if (!pillHitsText(pr)) { chosen = y; break; }
+      const tryShifts = () => {
+        for (const y of shifts) {
+          pill.style.setProperty('--tl-pill-shift-y', `${y}px`);
+          const pr = pill.getBoundingClientRect();
+          if (pr.top < s.top + 4 || pr.bottom > s.bottom - 4) continue;
+          if (!pillHitsText(pr)) return y;
+        }
+        return null;
+      };
+      pill.classList.remove('is-end');
+      let chosen = tryShifts();
+      if (chosen == null) {
+        pill.classList.add('is-end');
+        chosen = tryShifts();
       }
-      pill.style.setProperty('--tl-pill-shift-y', `${chosen}px`);
+      pill.style.setProperty('--tl-pill-shift-y', `${chosen ?? 0}px`);
     };
+    magnifyRef.current = { fill: fillClone, sync: syncMagnify };
     const onScroll = () => {
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
+        syncMagnify();
         sync();
         nudgePill();
       });
@@ -262,12 +341,15 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
         raf = 0;
         ensureSightPad(scroller);
         place();
+        syncMagnify();
         sync();
         nudgePill();
       });
     };
     ensureSightPad(scroller);
     place();
+    fillClone();
+    syncMagnify();
     sync();
     nudgePill();
     scroller.addEventListener('scroll', onScroll, { passive: true });
@@ -281,6 +363,12 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       ro.disconnect();
     };
   }, [nodes, days]);
+
+  useLayoutEffect(() => {
+    const host = colRef.current?.querySelector('[data-testid="tl-mirino-clone"]');
+    if (host && magnifyRef.current.host !== host) magnifyRef.current.fill();
+    magnifyRef.current.sync();
+  });
 
   return (
     <div className="screen screen-enter screen-pin">
@@ -450,7 +538,12 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
             data-testid="tl-mirino"
             data-era={mirino.afterOggi ? 'future' : 'past'}
           >
-            <div className="tl-mirino-lente" data-testid="tl-mirino-lente" aria-hidden="true" />
+            <div className="tl-lente" data-testid="tl-mirino-lente" aria-hidden="true">
+              <div className="tl-lente-clip">
+                <div className="tl-lente-clone" data-testid="tl-mirino-clone" aria-hidden="true" />
+              </div>
+              <span className="tl-lente-glass" />
+            </div>
             <span className="tl-mirino-tacca" data-testid="tl-mirino-tacca" aria-hidden="true" />
             <div className="tl-mirino-pill" data-testid="tl-mirino-pill" aria-live="polite">
               {mirino.when ? <span className="tl-mirino-when" data-testid="tl-mirino-when">{mirino.when}</span> : null}
