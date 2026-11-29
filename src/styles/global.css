@@ -1017,9 +1017,10 @@ h1.title, .title-lg {
 }
 .tl-rail-hi {
   position: absolute;
-  left: 0; top: 0;
+  left: 0;
+  top: var(--tl-hi-start, 0);
   width: 100%;
-  height: var(--tl-hi, 0);
+  height: calc(var(--tl-hi, 0px) - var(--tl-hi-start, 0px));
   background: var(--teal);
   border-radius: inherit;
 }
@@ -1042,6 +1043,7 @@ h1.title, .title-lg {
   color: var(--petrol);
   line-height: var(--lh-tight);
 }
+.tl-year.is-past-year { color: var(--tl-year-past); }
 .tl-month {
   list-style: none;
   position: relative;
@@ -1055,6 +1057,7 @@ h1.title, .title-lg {
   text-transform: uppercase;
   color: var(--text-1);
 }
+.tl-month.is-past-year { color: var(--tl-month-past); }
 .tl-month.is-current { color: var(--petrol); }
 .tl-oggi {
   list-style: none;

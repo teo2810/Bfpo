@@ -162,14 +162,16 @@ export function nodiLineaTempo(dayGroups, now = new Date()) {
   const nowMonthKey = `${nowYear}-${nowDay.getUTCMonth()}`;
   const nowMonthLabel = nowDay.toLocaleDateString('it-IT', { month: 'long', timeZone: 'UTC' });
 
+  const eraOf = (year) => (year < nowYear ? 'past' : year > nowYear ? 'future' : 'current');
+
   const emitYearMonth = (year, monthKey, monthLabel) => {
     if (year !== lastYear) {
-      nodes.push({ type: 'year', year });
+      nodes.push({ type: 'year', year, era: eraOf(year) });
       lastYear = year;
       lastMonth = null;
     }
     if (monthKey !== lastMonth) {
-      nodes.push({ type: 'month', key: monthKey, label: monthLabel, current: monthKey === nowMonthKey });
+      nodes.push({ type: 'month', key: monthKey, label: monthLabel, current: monthKey === nowMonthKey, era: eraOf(year) });
       lastMonth = monthKey;
     }
   };
@@ -177,7 +179,7 @@ export function nodiLineaTempo(dayGroups, now = new Date()) {
   const emitOggi = () => {
     if (oggi) return;
     emitYearMonth(nowYear, nowMonthKey, nowMonthLabel);
-    nodes.push({ type: 'oggi' });
+    nodes.push({ type: 'oggi', era: 'current' });
     oggi = true;
   };
 
@@ -188,7 +190,7 @@ export function nodiLineaTempo(dayGroups, now = new Date()) {
     const monthKey = `${year}-${d.getUTCMonth()}`;
     const monthLabel = d.toLocaleDateString('it-IT', { month: 'long', timeZone: 'UTC' });
     emitYearMonth(year, monthKey, monthLabel);
-    nodes.push({ type: 'day', ...g });
+    nodes.push({ type: 'day', ...g, era: eraOf(year) });
   }
   emitOggi();
   return nodes;

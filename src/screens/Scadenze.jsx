@@ -19,6 +19,7 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
   const next = days.find((g) => g.days >= 0 && !g.allRitirati);
   const trackRef = useRef(null);
   const oggiRef = useRef(null);
+  const yearNowRef = useRef(null);
   const who = (b) => (b.intestatari?.length ? b.intestatari.join(' e ') : 'Nessun intestatario');
 
   useLayoutEffect(() => {
@@ -30,12 +31,16 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       const dot = oggi.querySelector('.tli-dot') || oggi;
       const d = dot.getBoundingClientRect();
       const y = d.top + d.height / 2 - tr.top;
-      track.style.setProperty('--tl-hi', `${Math.max(0, y)}px`);
+      const yearEl = yearNowRef.current;
+      const start = yearEl ? Math.max(0, yearEl.getBoundingClientRect().top - tr.top) : 0;
+      track.style.setProperty('--tl-hi-start', `${start}px`);
+      track.style.setProperty('--tl-hi', `${Math.max(start, y)}px`);
     };
     sync();
     const ro = new ResizeObserver(sync);
     ro.observe(track);
     ro.observe(oggi);
+    if (yearNowRef.current) ro.observe(yearNowRef.current);
     return () => ro.disconnect();
   }, [nodes]);
 
@@ -88,7 +93,13 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
               {nodes.map((n) => {
                 if (n.type === 'year') {
                   return (
-                    <li key={`y-${n.year}`} className="tl-year" data-testid={`tli-anno-${n.year}`}>
+                    <li
+                      key={`y-${n.year}`}
+                      className={`tl-year${n.era === 'past' ? ' is-past-year' : ''}`}
+                      data-testid={`tli-anno-${n.year}`}
+                      data-era={n.era}
+                      ref={n.era === 'current' ? yearNowRef : undefined}
+                    >
                       <span aria-hidden="true" />
                       <span>{n.year}</span>
                     </li>
@@ -98,8 +109,9 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
                   return (
                     <li
                       key={n.key}
-                      className={`tl-month${n.current ? ' is-current' : ''}`}
+                      className={`tl-month${n.current ? ' is-current' : ''}${n.era === 'past' ? ' is-past-year' : ''}`}
                       data-testid={n.current ? 'tli-mese-corrente' : 'tli-mese'}
+                      data-era={n.era}
                     >
                       <span aria-hidden="true" />
                       <span>{n.label}</span>
