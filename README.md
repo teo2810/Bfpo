@@ -12,6 +12,14 @@ PWA locale-first per indicizzare Buoni Fruttiferi Postali cartacei (e titoli sim
 2. **Segui le scadenze** nella timeline: la lente mostra l'anno, la somma progressiva e il numero di buoni.
 3. **Vedi quanto hai ritirato**: l'anello riassume nominale e interessi dei titoli già rimborsati.
 
+## Privacy
+
+I dati dei tuoi buoni restano solo sul dispositivo (IndexedDB). Cassetto non ha un server proprio, non richiede un account e non include tracciamento né analitica. I caratteri (Plus Jakarta Sans) sono inclusi nell'app: non parte nessuna richiesta a Google Fonts.
+
+Il backup è un file JSON locale (cifratura opzionale) che esporti e importi tu. Puoi salvarlo dove preferisci, anche su Google Drive: l'app non si collega a Drive da sola e non carica nulla in automatico.
+
+Se vuoi una copia tra più dispositivi, puoi attivare una sincronizzazione facoltativa con un tuo Google Sheet (web app di Apps Script): è spenta finché non la configuri; URL e chiave restano solo sul dispositivo.
+
 ## Avvio in locale
 
 ```bash
