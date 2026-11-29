@@ -1081,26 +1081,25 @@ h1.title, .title-lg {
   pointer-events: none;
 }
 
-/* Lente d'ingrandimento fissa sull'asse della timeline. */
+/* Lente vetro compatta sul numero dell'anno, fissa a metà vista. */
 .tl-mirino {
   position: absolute;
-  top: var(--tl-mirino-y, 50%);
+  top: var(--tl-mirino-y, 47%);
   left: 0;
   right: 0;
   z-index: 4;
   pointer-events: none;
   height: var(--tl-lente-size);
-  transform: none;
+  transform: translateY(-50%);
   overflow: visible;
 }
 .tl-lente {
   position: absolute;
   left: var(--tl-lente-left, 8px);
   top: 0;
-  width: var(--tl-lente-width, var(--tl-lente-size));
+  width: var(--tl-lente-width, 128px);
   height: 100%;
-  transform: none;
-  border-radius: var(--tl-lente-radius, 22px);
+  border-radius: var(--tl-lente-radius, 999px);
   overflow: hidden;
   box-sizing: border-box;
   background: var(--bg-0);
@@ -1116,30 +1115,24 @@ h1.title, .title-lg {
     0 0 0 2px color-mix(in srgb, var(--teal) 55%, #fff),
     inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
-.tl-lente-clip {
+.tl-lente-anno {
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  overflow: hidden;
-  isolation: isolate;
-  transform: translateZ(0);
-  background: var(--bg-0);
-  clip-path: inset(0 round var(--tl-lente-radius, 22px));
+  left: calc(var(--tl-lente-in-axis, 16px) + 8px);
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--font-display);
+  font-size: var(--fs-hero);
+  font-weight: var(--fw-black);
+  letter-spacing: var(--ls-tight);
+  color: var(--petrol);
+  line-height: 1;
+  white-space: nowrap;
+  overflow: visible;
+  z-index: 0;
 }
-.tl-lente-clone {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-  will-change: transform;
-  pointer-events: none;
-}
-.tl-lente-clone,
-.tl-lente-clone * {
-  animation: none !important;
-  transition: none !important;
-  pointer-events: none !important;
-}
+.tl-mirino.is-past .tl-lente-anno { color: var(--tl-year-past); }
+.tl-year.is-under-lente > span:last-child { visibility: hidden; }
 .tl-lente-glass {
   position: absolute;
   inset: 0;
@@ -1149,16 +1142,10 @@ h1.title, .title-lg {
   pointer-events: none;
   z-index: 1;
 }
-.tl-mirino.is-plain .tl-lente-clone { display: none; }
-.tl-mirino.is-plain .tl-lente {
-  background: color-mix(in srgb, var(--cream) 52%, transparent);
-  backdrop-filter: blur(8px) saturate(1.15);
-  -webkit-backdrop-filter: blur(8px) saturate(1.15);
-}
 .tl-mirino-tacca {
   position: absolute;
   left: var(--tl-mirino-x, var(--tl-axis));
-  top: var(--tl-tacca-y, 50%);
+  top: 50%;
   width: 2px;
   height: 2px;
   transform: translate(-50%, -50%);
@@ -1169,7 +1156,7 @@ h1.title, .title-lg {
   position: absolute;
   left: var(--tl-pill-left, auto);
   right: auto;
-  top: 0;
+  top: 50%;
   width: max-content;
   max-width: none;
   height: 22px;
@@ -1188,17 +1175,21 @@ h1.title, .title-lg {
   font-weight: var(--fw-medium);
   letter-spacing: var(--ls-ui);
   line-height: 1;
-  transform: translateY(calc(-100% + 16px));
+  transform: translateY(-50%);
   z-index: 3;
   white-space: nowrap;
+}
+.tl-mirino-pill.is-above {
+  top: 0;
+  transform: translateY(calc(-100% + 16px));
 }
 .tl-mirino-pill.is-below {
   top: 100%;
   transform: translateY(-16px);
 }
 .tl-mirino-pill.is-on {
-  top: 4px;
-  transform: none;
+  top: 50%;
+  transform: translateY(-50%);
 }
 .tl-mirino.is-future .tl-mirino-pill,
 .tl-mirino-pill.is-future {
@@ -1242,9 +1233,9 @@ h1.title, .title-lg {
   flex-shrink: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .tl-lente, .tl-lente-glass, .tl-mirino-pill { transition: none; }
+  .tl-lente, .tl-lente-glass, .tl-mirino-pill, .tl-lente-anno { transition: none; }
 }
-.tl-lente, .tl-lente-glass, .tl-mirino-pill {
+.tl-lente, .tl-lente-glass, .tl-mirino-pill, .tl-lente-anno {
   transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out), color 200ms var(--ease-out);
 }
 

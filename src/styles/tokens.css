@@ -57,12 +57,10 @@
   --tl-dot-ritirato: #9a968f;
   --tl-rail: 2px;
   --tl-axis: calc(var(--tl-gutter) + var(--tl-col) / 2);
-  --tl-lente-size: 60px;
-  --tl-lente-width: auto;
-  --tl-lente-scale: 1.14;
-  --tl-lente-scale-x: 1.06;
-  --tl-lente-axis-inset: 14px;
-  --tl-lente-radius: 22px;
+  --tl-lente-size: 56px;
+  --tl-lente-width: 128px;
+  --tl-lente-axis-inset: 16px;
+  --tl-lente-radius: 999px;
   --tl-lente-sight: 0.47;
   --tl-year-past: var(--text-1);
   --tl-month-past: var(--text-2);

@@ -92,7 +92,6 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
   const trackRef = useRef(null);
   const oggiRef = useRef(null);
   const colRef = useRef(null);
-  const magnifyRef = useRef({ fill() {}, sync() {} });
   const [mirino, setMirino] = useState({
     incassato: 0, daRitirare: 0, inArrivo: 0, totale: 0, count: 0, afterOggi: false, when: '',
   });
@@ -210,108 +209,39 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       col.style.setProperty('--tl-mirino-x', `${Math.round(axis)}px`);
       const sBox = scroller.getBoundingClientRect();
       const cBox = col.getBoundingClientRect();
-      const tBox = track.getBoundingClientRect();
-      const inset = parseFloat(getComputedStyle(col).getPropertyValue('--tl-lente-axis-inset')) || 14;
-      const pad = 8;
-      const left = Math.max(6, axis - inset);
-      const extraR = 22;
-      const right = Math.min(tBox.right + extraR, cBox.right - 6, window.innerWidth - 6) - cBox.left;
-      const width = Math.max(120, right - left);
-      col.style.setProperty('--tl-lente-left', `${Math.round(left)}px`);
-      col.style.setProperty('--tl-lente-width', `${Math.round(width)}px`);
-      const section = yearAtSight();
-      const viewTop = sBox.top + 4;
-      const viewBot = sBox.bottom - 4;
-      let lensTop;
-      let lensBot;
-      if (section) {
-        lensTop = Math.max(section.top - pad, viewTop);
-        lensBot = Math.min(section.bottom + pad, viewBot);
-      } else {
-        const mid = sightY();
-        lensTop = mid - 30;
-        lensBot = mid + 30;
-      }
-      if (lensBot - lensTop < 48) {
-        const mid = (lensTop + lensBot) / 2;
-        lensTop = mid - 24;
-        lensBot = mid + 24;
-        lensTop = Math.max(lensTop, viewTop);
-        lensBot = Math.min(lensBot, viewBot);
-      }
-      col.style.setProperty('--tl-mirino-y', `${Math.round(lensTop - cBox.top)}px`);
-      col.style.setProperty('--tl-lente-size', `${Math.round(Math.max(48, lensBot - lensTop))}px`);
-      const taccaY = Math.min(lensBot - 2, Math.max(lensTop + 2, sightY())) - lensTop;
-      col.style.setProperty('--tl-tacca-y', `${Math.round(taccaY)}px`);
-      const fits = section && section.bottom + pad - (section.top - pad) <= viewBot - viewTop + 1;
-      col.style.setProperty('--tl-lente-scale', fits ? '1.1' : '1');
-      col.style.setProperty('--tl-lente-scale-x', fits ? '1.04' : '1');
-    };
-    const cloneHost = () => col.querySelector('[data-testid="tl-mirino-clone"]');
-    const shadowOf = (host) => {
-      if (magnifyRef.current.host === host) return magnifyRef.current.root;
-      let root;
-      try {
-        root = host.attachShadow({ mode: 'closed' });
-      } catch {
-        return null;
-      }
-      magnifyRef.current.host = host;
-      magnifyRef.current.root = root;
-      return root;
-    };
-    const fillClone = () => {
-      const host = cloneHost();
-      if (!host) return;
-      const root = shadowOf(host);
-      if (!root) return;
-      root.replaceChildren();
-      const freeze = document.createElement('style');
-      freeze.textContent = '*{animation:none!important;transition:none!important;pointer-events:none!important}';
-      root.appendChild(freeze);
-      for (const sheet of document.querySelectorAll('link[rel="stylesheet"], style')) {
-        root.appendChild(sheet.cloneNode(true));
-      }
-      const copy = track.cloneNode(true);
-      copy.removeAttribute('id');
-      copy.removeAttribute('data-testid');
-      copy.setAttribute('aria-hidden', 'true');
-      copy.querySelectorAll('[id], [data-testid]').forEach((el) => {
-        el.removeAttribute('id');
-        el.removeAttribute('data-testid');
-      });
-      copy.querySelectorAll('[aria-live]').forEach((el) => el.removeAttribute('aria-live'));
-      root.appendChild(copy);
-    };
-    const cloneTrack = () => {
-      const host = cloneHost();
-      const root = host && magnifyRef.current.host === host ? magnifyRef.current.root : null;
-      return root ? root.querySelector('.tl-track') : null;
-    };
-    const syncMagnify = () => {
-      const host = cloneHost();
-      const lente = col.querySelector('[data-testid="tl-mirino-lente"]');
-      if (!host || !lente) return;
-      if (!cloneTrack()) fillClone();
-      const copy = cloneTrack();
-      if (!copy) return;
-      const hi = track.style.getPropertyValue('--tl-hi');
-      if (hi) copy.style.setProperty('--tl-hi', hi);
-      const lBox = lente.getBoundingClientRect();
-      const tBox = track.getBoundingClientRect();
+      const mid = sBox.top + scroller.clientHeight * sightRatio();
+      col.style.setProperty('--tl-mirino-y', `${Math.round(mid - cBox.top)}px`);
       const cs = getComputedStyle(col);
-      const scaleY = parseFloat(cs.getPropertyValue('--tl-lente-scale')) || 1.14;
-      const scaleX = parseFloat(cs.getPropertyValue('--tl-lente-scale-x')) || 1.06;
-      const cx = lBox.left + lBox.width / 2;
-      const cy = lBox.top + lBox.height / 2;
-      const ox = cx - tBox.left;
-      const oy = cy - tBox.top;
-      host.style.width = `${tBox.width}px`;
-      host.style.height = `${tBox.height}px`;
-      host.style.transformOrigin = `${ox}px ${oy}px`;
-      const tx = lBox.width / 2 - ox;
-      const ty = lBox.height / 2 - oy;
-      host.style.transform = `translate(${tx}px, ${ty}px) scale(${scaleX}, ${scaleY})`;
+      const inset = parseFloat(cs.getPropertyValue('--tl-lente-axis-inset')) || 16;
+      let lenteW = parseFloat(cs.getPropertyValue('--tl-lente-width')) || 128;
+      const viewRight = Math.min(cBox.right, window.innerWidth) - cBox.left - 6;
+      let left = Math.max(6, axis - inset);
+      if (left + lenteW > viewRight) left = Math.max(6, viewRight - lenteW);
+      col.style.setProperty('--tl-lente-left', `${Math.round(left)}px`);
+      col.style.setProperty('--tl-lente-in-axis', `${Math.round(axis - left)}px`);
+      const anno = col.querySelector('[data-testid="tl-mirino-anno"]');
+      if (anno && anno.textContent.trim()) {
+        const range = document.createRange();
+        range.selectNodeContents(anno);
+        const textW = range.getBoundingClientRect().width || anno.scrollWidth;
+        const need = Math.ceil(textW) + Math.max(0, axis - left) + 8 + 14;
+        lenteW = Math.max(128, need);
+        if (left + lenteW > viewRight) {
+          lenteW = Math.max(96, viewRight - left);
+        }
+        col.style.setProperty('--tl-lente-width', `${Math.round(lenteW)}px`);
+      }
+      const lente = col.querySelector('[data-testid="tl-mirino-lente"]');
+      if (lente) {
+        const lr = lente.getBoundingClientRect();
+        for (const el of track.querySelectorAll('.tl-year')) {
+          const text = el.querySelector('span:last-child');
+          const r = text ? text.getBoundingClientRect() : { left: 0, right: 0, top: 0, bottom: 0 };
+          const hit = Math.max(0, Math.min(r.right, lr.right) - Math.max(r.left, lr.left))
+            * Math.max(0, Math.min(r.bottom, lr.bottom) - Math.max(r.top, lr.top));
+          el.classList.toggle('is-under-lente', hit > 1);
+        }
+      }
     };
     const yearOfDay = (day) => {
       const d = new Date(Number(day) || day);
@@ -399,15 +329,16 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       const l = lente.getBoundingClientRect();
       const alignRight = () => {
         const pr = pill.getBoundingClientRect();
-        let left = l.right - pr.width - cBox.left;
-        const minLeft = Math.max(l.left - cBox.left, s.left - cBox.left + 4);
-        const maxLeft = Math.min(l.right - cBox.left, s.right - cBox.left - 6) - pr.width;
+        let left = l.right - 12 - cBox.left;
+        const minLeft = 4;
+        const maxLeft = s.right - cBox.left - 6 - pr.width;
         left = Math.max(minLeft, Math.min(left, Math.max(minLeft, maxLeft)));
         pill.style.setProperty('--tl-pill-left', `${Math.round(left)}px`);
       };
       const tryWhere = (where) => {
         pill.classList.toggle('is-below', where === 'below');
         pill.classList.toggle('is-on', where === 'on');
+        pill.classList.toggle('is-above', where === 'above');
         alignRight();
         const base = pill.getBoundingClientRect();
         const shifts = [0];
@@ -424,18 +355,16 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
         }
         return false;
       };
-      if (tryWhere('above') || tryWhere('below') || tryWhere('on')) return;
-      pill.classList.remove('is-below');
+      if (tryWhere('on') || tryWhere('above') || tryWhere('below')) return;
+      pill.classList.remove('is-below', 'is-above');
       pill.classList.add('is-on');
       alignRight();
     };
-    magnifyRef.current = { fill: fillClone, sync: syncMagnify };
     const onScroll = () => {
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
         place();
-        syncMagnify();
         sync();
         nudgePill();
       });
@@ -446,15 +375,12 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
         raf = 0;
         ensureSightPad(scroller);
         place();
-        syncMagnify();
         sync();
         nudgePill();
       });
     };
     ensureSightPad(scroller);
     place();
-    fillClone();
-    syncMagnify();
     sync();
     nudgePill();
     scroller.addEventListener('scroll', onScroll, { passive: true });
@@ -468,12 +394,6 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       ro.disconnect();
     };
   }, [nodes, days]);
-
-  useLayoutEffect(() => {
-    const host = colRef.current?.querySelector('[data-testid="tl-mirino-clone"]');
-    if (host && magnifyRef.current.host !== host) magnifyRef.current.fill();
-    magnifyRef.current.sync();
-  });
 
   return (
     <div className="screen screen-enter screen-pin">
@@ -639,15 +559,13 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
             <div className="tl-end-pad" data-testid="tl-end-pad" aria-hidden="true" />
           </div>
           <div
-            className={`tl-mirino${mirino.afterOggi ? ' is-future' : ''}`}
+            className={`tl-mirino${mirino.afterOggi ? ' is-future' : ' is-past'}`}
             data-testid="tl-mirino"
             data-era={mirino.afterOggi ? 'future' : 'past'}
             data-year={mirino.when || ''}
           >
             <div className="tl-lente" data-testid="tl-mirino-lente" aria-hidden="true">
-              <div className="tl-lente-clip">
-                <div className="tl-lente-clone" data-testid="tl-mirino-clone" aria-hidden="true" />
-              </div>
+              <span className="tl-lente-anno" data-testid="tl-mirino-anno">{mirino.when}</span>
               <span className="tl-lente-glass" />
             </div>
             <span className="tl-mirino-tacca" data-testid="tl-mirino-tacca" aria-hidden="true" />
