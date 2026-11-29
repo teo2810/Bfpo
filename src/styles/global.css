@@ -1017,10 +1017,9 @@ h1.title, .title-lg {
 }
 .tl-rail-hi {
   position: absolute;
-  left: 0;
-  top: var(--tl-hi-start, 0);
+  left: 0; top: 0;
   width: 100%;
-  height: calc(var(--tl-hi, 0px) - var(--tl-hi-start, 0px));
+  height: var(--tl-hi, 0);
   background: var(--teal);
   border-radius: inherit;
 }
