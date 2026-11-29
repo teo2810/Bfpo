@@ -4,6 +4,14 @@ PWA locale-first per indicizzare Buoni Fruttiferi Postali cartacei (e titoli sim
 
 **Cassetto non è Poste Italiane né un consulente finanziario.** Ogni valore mostrato è una stima. La fonte di verità resta il titolo cartaceo e Poste Italiane.
 
+## Come funziona
+
+![Tre schermate di Cassetto: elenco buoni, scadenze con la lente e buoni ritirati](docs/mockup.png)
+
+1. **Aggiungi i tuoi buoni** nel cassetto: restano sul dispositivo, senza account né cloud.
+2. **Segui le scadenze** nella timeline: la lente mostra l'anno, la somma progressiva e il numero di buoni.
+3. **Vedi quanto hai ritirato**: l'anello riassume nominale e interessi dei titoli già rimborsati.
+
 ## Avvio in locale
 
 ```bash
