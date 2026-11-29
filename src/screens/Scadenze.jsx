@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+
+const frostRoots = new WeakMap();
 import { formatDate, formatEUR } from '../lib/quote.js';
 
 function formatEURMirino(value) {
@@ -91,6 +93,7 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
   const next = days.find((g) => g.days >= 0 && !g.allRitirati);
   const trackRef = useRef(null);
   const oggiRef = useRef(null);
+  const frostRef = useRef(() => {});
   const colRef = useRef(null);
   const [mirino, setMirino] = useState({
     incassato: 0, daRitirare: 0, inArrivo: 0, totale: 0, count: 0, afterOggi: false, when: '',
@@ -232,13 +235,67 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
         }
         col.style.setProperty('--tl-lente-width', `${Math.round(lenteW)}px`);
       }
-      const glass = 'blur(14px) saturate(1.4)';
+      const glass = 'blur(14px) saturate(1.6) brightness(1.08)';
       for (const el of col.querySelectorAll('.tl-lente, .tl-mirino-pill')) {
         el.style.backdropFilter = glass;
         el.style.webkitBackdropFilter = glass;
       }
       hideYearUnder();
+      syncFrost();
     };
+    const frostCss = () => {
+      if (frostCss.text) return frostCss.text;
+      let css = '';
+      for (const sheet of document.styleSheets) {
+        try { css += [...sheet.cssRules].map((r) => r.cssText).join('\n'); } catch { /* ignore */ }
+      }
+      frostCss.text = css;
+      return css;
+    };
+    const fillFrost = (host) => {
+      const inner = host?.querySelector('[data-frost-inner]');
+      if (!inner) return;
+      const n = String(track.querySelectorAll('li').length);
+      let root = frostRoots.get(inner);
+      if (!root) {
+        root = inner.attachShadow({ mode: 'closed' });
+        frostRoots.set(inner, root);
+      }
+      if (inner.dataset.cloned !== n || !root.querySelector('.tl-frost-clone')) {
+        root.replaceChildren();
+        const style = document.createElement('style');
+        style.textContent = frostCss();
+        root.appendChild(style);
+        const clone = track.cloneNode(true);
+        clone.removeAttribute('data-testid');
+        for (const el of clone.querySelectorAll('[data-testid], [id]')) {
+          el.removeAttribute('data-testid');
+          el.removeAttribute('id');
+        }
+        for (const el of clone.querySelectorAll('.tl-year')) {
+          el.style.visibility = 'hidden';
+        }
+        clone.classList.add('tl-frost-clone');
+        clone.style.filter = 'blur(8px) saturate(2) contrast(1.35)';
+        root.appendChild(clone);
+        inner.dataset.cloned = n;
+      }
+      const clone = root.querySelector('.tl-frost-clone');
+      if (!clone) return;
+      const hr = host.getBoundingClientRect();
+      const tr = track.getBoundingClientRect();
+      clone.style.position = 'absolute';
+      clone.style.left = `${tr.left - hr.left}px`;
+      clone.style.top = `${tr.top - hr.top}px`;
+      clone.style.width = `${tr.width}px`;
+      clone.style.margin = '0';
+      clone.style.transform = 'none';
+    };
+    const syncFrost = () => {
+      fillFrost(col.querySelector('[data-testid="tl-mirino-lente"]'));
+      fillFrost(col.querySelector('[data-testid="tl-mirino-pill"]'));
+    };
+    frostRef.current = syncFrost;
     const hideYearUnder = () => {
       const lente = col.querySelector('[data-testid="tl-mirino-lente"]');
       if (!lente) return;
@@ -280,6 +337,7 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       raf = requestAnimationFrame(() => {
         raf = 0;
         hideYearUnder();
+        syncFrost();
         sync();
       });
     };
@@ -316,8 +374,17 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
     tot.classList.add('is-tick');
   }, [mirino.count, mirino.totale]);
 
+  useLayoutEffect(() => {
+    frostRef.current();
+  });
+
   return (
-    <div className="screen screen-enter screen-pin">
+    <div
+      className="screen screen-enter screen-pin"
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget) e.currentTarget.classList.remove('screen-enter');
+      }}
+    >
       <div className="scad-riga" data-testid="scadenze-hero">
         {next ? (
           <>
@@ -488,11 +555,17 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
             data-totale={String(mirino.totale)}
           >
             <div className="tl-lente" data-testid="tl-mirino-lente" aria-hidden="true">
+              <div className="tl-lente-frost" aria-hidden="true">
+                <div className="tl-lente-frost-inner" data-frost-inner="" />
+              </div>
               <span className="tl-lente-anno" data-testid="tl-mirino-anno">{mirino.when}</span>
               <span className="tl-lente-glass" />
             </div>
             <span className="tl-mirino-tacca" data-testid="tl-mirino-tacca" aria-hidden="true" />
             <div className="tl-mirino-pill" data-testid="tl-mirino-pill" aria-live="polite">
+              <div className="tl-mirino-pill-frost" aria-hidden="true">
+                <div className="tl-mirino-pill-frost-inner" data-frost-inner="" />
+              </div>
               {mirino.when ? <span className="tl-mirino-when" data-testid="tl-mirino-when">{mirino.when}</span> : null}
               <span className="tl-mirino-row">
                 <span className="tl-mirino-tot" data-testid="tl-mirino-totale" data-count={String(mirino.count)} data-value={String(mirino.totale)}>
