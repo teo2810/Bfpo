@@ -198,11 +198,35 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       lastKey = key;
       setMirino({ ...somma, when });
     };
+    const nudgePill = () => {
+      const pill = col.querySelector('[data-testid="tl-mirino-pill"]');
+      if (!pill) return;
+      pill.style.setProperty('--tl-pill-lift', '0px');
+      const sTop = scroller.getBoundingClientRect().top + 4;
+      const selectors = '.tli-name, .tli-meta, .tli-amt, .tli-card .tli-date, .tli-rit-date';
+      let lift = 0;
+      for (let i = 0; i < 14; i++) {
+        const pr = pill.getBoundingClientRect();
+        if (pr.top - 8 < sTop) break;
+        let hit = false;
+        for (const el of scroller.querySelectorAll(selectors)) {
+          const r = el.getBoundingClientRect();
+          if (r.width < 1 || r.height < 1) continue;
+          const x = Math.max(0, Math.min(pr.right, r.right) - Math.max(pr.left, r.left));
+          const y = Math.max(0, Math.min(pr.bottom, r.bottom) - Math.max(pr.top, r.top));
+          if (x * y > 1) { hit = true; break; }
+        }
+        if (!hit) break;
+        lift += 8;
+        pill.style.setProperty('--tl-pill-lift', `${lift}px`);
+      }
+    };
     const onScroll = () => {
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
         sync();
+        nudgePill();
       });
     };
     const onResize = () => {
@@ -217,6 +241,7 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
     ensureSightPad(scroller);
     place();
     sync();
+    nudgePill();
     scroller.addEventListener('scroll', onScroll, { passive: true });
     const ro = new ResizeObserver(onResize);
     ro.observe(scroller);
@@ -397,24 +422,29 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
             data-testid="tl-mirino"
             data-era={mirino.afterOggi ? 'future' : 'past'}
           >
+            <div className="tl-mirino-lente" data-testid="tl-mirino-lente" aria-hidden="true" />
             <span className="tl-mirino-tacca" data-testid="tl-mirino-tacca" aria-hidden="true" />
             <div className="tl-mirino-pill" data-testid="tl-mirino-pill" aria-live="polite">
               {mirino.when ? <span className="tl-mirino-when" data-testid="tl-mirino-when">{mirino.when}</span> : null}
-              {mirino.incassato > 0 ? (
-                <span data-testid="tl-mirino-incassato">Incassato {formatEUR(mirino.incassato)}</span>
-              ) : null}
-              {mirino.daRitirare > 0 ? (
-                <span data-testid="tl-mirino-daritirare">Da ritirare {formatEUR(mirino.daRitirare)}</span>
-              ) : null}
-              {mirino.afterOggi && mirino.inArrivo > 0 ? (
-                <span data-testid="tl-mirino-inarrivo">In arrivo {formatEUR(mirino.inArrivo)}</span>
-              ) : null}
-              <span className="tl-mirino-tot" data-testid="tl-mirino-totale">
-                {mirino.count === 0
-                  ? 'Nessun buono sopra'
-                  : ((mirino.incassato > 0) + (mirino.daRitirare > 0) + (mirino.afterOggi && mirino.inArrivo > 0) > 1
-                    ? `${formatEUR(mirino.totale)} · ${mirino.count === 1 ? '1 buono' : `${mirino.count} buoni`}`
-                    : (mirino.count === 1 ? '1 buono' : `${mirino.count} buoni`))}
+              <span className="tl-mirino-row">
+                <span className="tl-mirino-tot" data-testid="tl-mirino-totale">
+                  {mirino.count === 0
+                    ? 'Nessun buono sopra'
+                    : `${formatEUR(mirino.totale)} · ${mirino.count === 1 ? '1 buono' : `${mirino.count} buoni`}`}
+                </span>
+                {mirino.incassato > 0 || mirino.daRitirare > 0 || (mirino.afterOggi && mirino.inArrivo > 0) ? (
+                  <span className="tl-mirino-dots">
+                    {mirino.incassato > 0 ? (
+                      <span data-testid="tl-mirino-incassato" data-value={String(mirino.incassato)} title={`Incassato ${formatEUR(mirino.incassato)}`} />
+                    ) : null}
+                    {mirino.daRitirare > 0 ? (
+                      <span data-testid="tl-mirino-daritirare" data-value={String(mirino.daRitirare)} title={`Da ritirare ${formatEUR(mirino.daRitirare)}`} />
+                    ) : null}
+                    {mirino.afterOggi && mirino.inArrivo > 0 ? (
+                      <span data-testid="tl-mirino-inarrivo" data-value={String(mirino.inArrivo)} title={`In arrivo ${formatEUR(mirino.inArrivo)}`} />
+                    ) : null}
+                  </span>
+                ) : null}
               </span>
             </div>
           </div>
