@@ -173,7 +173,9 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       col.style.setProperty('--tl-mirino-x', `${Math.round(axisX())}px`);
       const sBox = scroller.getBoundingClientRect();
       const cBox = col.getBoundingClientRect();
+      const tBox = track.getBoundingClientRect();
       col.style.setProperty('--tl-mirino-y', `${Math.round(sBox.top + scroller.clientHeight * 0.5 - cBox.top)}px`);
+      col.style.setProperty('--tl-pill-right', `${Math.max(8, Math.round(cBox.right - tBox.right) + 8)}px`);
     };
     const sync = () => {
       const y = sightY();
@@ -198,28 +200,53 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       lastKey = key;
       setMirino({ ...somma, when });
     };
+    const textSel = '.tli-name, .tli-meta, .tli-amt, .tli-date, .tli-rit-date, .tl-oggi-lab, .tl-year > span:last-child, .tl-month > span:last-child, .tli-head .pill';
+    const textRects = (el) => {
+      const out = [];
+      const walk = (n) => {
+        if (n.nodeType === 3) {
+          if (!n.textContent.trim()) return;
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          for (const r of range.getClientRects()) {
+            if (r.width > 1 && r.height > 1) out.push(r);
+          }
+        } else if (n.nodeType === 1) {
+          for (const c of n.childNodes) walk(c);
+        }
+      };
+      walk(el);
+      if (!out.length) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 1 && r.height > 1) out.push(r);
+      }
+      return out;
+    };
+    const pillHitsText = (pr) => {
+      for (const el of scroller.querySelectorAll(textSel)) {
+        if (el.closest('[data-testid="tl-mirino"]')) continue;
+        for (const r of textRects(el)) {
+          const x = Math.max(0, Math.min(pr.right, r.right) - Math.max(pr.left, r.left));
+          const y = Math.max(0, Math.min(pr.bottom, r.bottom) - Math.max(pr.top, r.top));
+          if (x * y > 1) return true;
+        }
+      }
+      return false;
+    };
     const nudgePill = () => {
       const pill = col.querySelector('[data-testid="tl-mirino-pill"]');
       if (!pill) return;
-      pill.style.setProperty('--tl-pill-lift', '0px');
-      const sTop = scroller.getBoundingClientRect().top + 4;
-      const selectors = '.tli-name, .tli-meta, .tli-amt, .tli-card .tli-date, .tli-rit-date';
-      let lift = 0;
-      for (let i = 0; i < 14; i++) {
+      const s = scroller.getBoundingClientRect();
+      const shifts = [0];
+      for (let i = 1; i <= 16; i++) shifts.push(-8 * i, 8 * i);
+      let chosen = 0;
+      for (const y of shifts) {
+        pill.style.setProperty('--tl-pill-shift-y', `${y}px`);
         const pr = pill.getBoundingClientRect();
-        if (pr.top - 8 < sTop) break;
-        let hit = false;
-        for (const el of scroller.querySelectorAll(selectors)) {
-          const r = el.getBoundingClientRect();
-          if (r.width < 1 || r.height < 1) continue;
-          const x = Math.max(0, Math.min(pr.right, r.right) - Math.max(pr.left, r.left));
-          const y = Math.max(0, Math.min(pr.bottom, r.bottom) - Math.max(pr.top, r.top));
-          if (x * y > 1) { hit = true; break; }
-        }
-        if (!hit) break;
-        lift += 8;
-        pill.style.setProperty('--tl-pill-lift', `${lift}px`);
+        if (pr.top < s.top + 4 || pr.bottom > s.bottom - 4) continue;
+        if (!pillHitsText(pr)) { chosen = y; break; }
       }
+      pill.style.setProperty('--tl-pill-shift-y', `${chosen}px`);
     };
     const onScroll = () => {
       if (raf) return;
@@ -236,6 +263,7 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
         ensureSightPad(scroller);
         place();
         sync();
+        nudgePill();
       });
     };
     ensureSightPad(scroller);
