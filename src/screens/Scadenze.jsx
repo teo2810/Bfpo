@@ -235,7 +235,7 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
         }
         col.style.setProperty('--tl-lente-width', `${Math.round(lenteW)}px`);
       }
-      const glass = 'blur(14px) saturate(1.6) brightness(1.08)';
+      const glass = 'blur(5px) saturate(1.4) brightness(1.05)';
       for (const el of col.querySelectorAll('.tl-lente, .tl-mirino-pill')) {
         el.style.backdropFilter = glass;
         el.style.webkitBackdropFilter = glass;
@@ -276,7 +276,6 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
           el.style.visibility = 'hidden';
         }
         clone.classList.add('tl-frost-clone');
-        clone.style.filter = 'blur(8px) saturate(2) contrast(1.35)';
         root.appendChild(clone);
         inner.dataset.cloned = n;
       }
@@ -284,12 +283,23 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       if (!clone) return;
       const hr = host.getBoundingClientRect();
       const tr = track.getBoundingClientRect();
+      const lente = col.querySelector('[data-testid="tl-mirino-lente"]');
+      const lr = (lente || host).getBoundingClientRect();
+      const cs = getComputedStyle(lente || host);
+      const blur = (cs.getPropertyValue('--tl-frost-blur') || '3px').trim() || '3px';
+      const scale = parseFloat(cs.getPropertyValue('--tl-frost-scale')) || 1.1;
+      const originX = (lr.left + lr.width / 2) - tr.left;
+      const originY = (lr.top + lr.height / 2) - tr.top;
       clone.style.position = 'absolute';
       clone.style.left = `${tr.left - hr.left}px`;
       clone.style.top = `${tr.top - hr.top}px`;
       clone.style.width = `${tr.width}px`;
       clone.style.margin = '0';
-      clone.style.transform = 'none';
+      clone.style.filter = `blur(${blur}) saturate(1.2)`;
+      clone.style.transformOrigin = `${originX}px ${originY}px`;
+      clone.style.transform = `scale(${scale})`;
+      host.dataset.frostBlur = String(parseFloat(blur));
+      host.dataset.frostScale = String(scale);
     };
     const syncFrost = () => {
       fillFrost(col.querySelector('[data-testid="tl-mirino-lente"]'));
