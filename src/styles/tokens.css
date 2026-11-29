@@ -58,7 +58,7 @@
   --tl-rail: 2px;
   --tl-axis: calc(var(--tl-gutter) + var(--tl-col) / 2);
   --tl-lente-size: 64px;
-  --tl-lente-width: 192px;
+  --tl-lente-width: 164px;
   --tl-lente-axis-inset: 16px;
   --tl-lente-radius: 999px;
   --tl-lente-sight: 0.47;

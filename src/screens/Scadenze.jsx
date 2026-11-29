@@ -217,22 +217,14 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       const lenteH = parseFloat(cs.getPropertyValue('--tl-lente-size')) || 64;
       col.style.setProperty('--tl-mirino-y', `${Math.round(mid - lenteH / 2 - cBox.top)}px`);
       const inset = parseFloat(cs.getPropertyValue('--tl-lente-axis-inset')) || 16;
-      let lenteW = parseFloat(cs.getPropertyValue('--tl-lente-width')) || 192;
+      let lenteW = parseFloat(cs.getPropertyValue('--tl-lente-width')) || 164;
       const viewRight = Math.min(cBox.right, window.innerWidth) - cBox.left - 6;
       let left = Math.max(6, axis - inset);
       if (left + lenteW > viewRight) left = Math.max(6, viewRight - lenteW);
       col.style.setProperty('--tl-lente-left', `${Math.round(left)}px`);
       col.style.setProperty('--tl-lente-in-axis', `${Math.round(axis - left)}px`);
-      const anno = col.querySelector('[data-testid="tl-mirino-anno"]');
-      const sum = col.querySelector('[data-testid="tl-mirino-sum"]');
-      const measure = (el) => {
-        if (!el) return 0;
-        return el.scrollWidth || el.getBoundingClientRect().width;
-      };
-      const need = Math.max(measure(anno), measure(sum)) + 32;
-      lenteW = Math.max(192, Math.ceil(need));
       if (left + lenteW > viewRight) {
-        lenteW = Math.max(168, viewRight - left);
+        lenteW = Math.max(152, viewRight - left);
       }
       col.style.setProperty('--tl-lente-width', `${Math.round(lenteW)}px`);
       const glass = 'blur(5px) saturate(1.4) brightness(1.05)';

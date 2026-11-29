@@ -1105,7 +1105,7 @@ h1.title, .title-lg {
   position: absolute;
   left: var(--tl-lente-left, 8px);
   top: 0;
-  width: var(--tl-lente-width, 192px);
+  width: var(--tl-lente-width, 164px);
   height: 100%;
   border-radius: var(--tl-lente-radius, 999px);
   overflow: hidden;
@@ -1163,12 +1163,13 @@ h1.title, .title-lg {
   z-index: 2;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   gap: 3px;
-  padding: 6px 20px 6px 22px;
+  padding: 6px 14px 6px 26px;
   box-sizing: border-box;
   pointer-events: none;
+  text-align: left;
 }
 .tl-lente-anno {
   position: static;
@@ -1180,7 +1181,7 @@ h1.title, .title-lg {
   line-height: 1;
   white-space: nowrap;
   overflow: visible;
-  text-align: center;
+  text-align: left;
   text-shadow:
     0 1px 0 rgba(255, 255, 255, 0.7),
     0 0 4px rgba(255, 255, 255, 0.55);
@@ -1189,7 +1190,7 @@ h1.title, .title-lg {
   display: flex;
   flex-direction: row;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 5px;
   max-width: 100%;
   font-size: var(--fs-micro);
@@ -1252,7 +1253,7 @@ h1.title, .title-lg {
   min-width: 0;
   display: inline-block;
   text-align: left;
-  transform-origin: center;
+  transform-origin: left center;
 }
 @keyframes tl-tot-tick {
   0% { transform: scale(1); }
