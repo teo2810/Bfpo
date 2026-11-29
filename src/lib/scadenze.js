@@ -79,18 +79,38 @@ export function livelloScadenza(days) {
 }
 
 /**
- * Timeline delle sole date di scadenza (esclude ritirati).
- * Ogni voce porta il netto a scadenza, allineato a card e totali.
+ * Timeline delle date di scadenza (attivi) e dello storico ritirati.
+ * Gli attivi usano il netto a scadenza; i ritirati l'importo incassato,
+ * posizionati sulla data di ritiro (o sulla scadenza se manca).
  */
 export function buildTimeline(bonds, now = new Date()) {
   const out = [];
   for (const b of bonds || []) {
-    if (isRitirato(b)) continue;
+    if (isRitirato(b)) {
+      const day = dayOf(b.dataRimborso) ?? dayOf(b.dataScadenza);
+      if (day == null) continue;
+      const days = daysUntil(new Date(day).toISOString(), now);
+      const inc = b.importoIncassato == null || b.importoIncassato === '' ? null : Number(b.importoIncassato);
+      out.push({
+        bond: b,
+        ritirato: true,
+        day,
+        days,
+        netto: Number.isFinite(inc) ? inc : 0,
+        incassato: Number.isFinite(inc) ? inc : null,
+        dataRimborso: b.dataRimborso || null,
+        dataScadenza: b.dataScadenza || null,
+        past: true,
+        soon: false,
+      });
+      continue;
+    }
     const day = dayOf(b.dataScadenza);
     if (day == null) continue;
     const days = daysUntil(b.dataScadenza, now);
     out.push({
       bond: b,
+      ritirato: false,
       day,
       days,
       netto: valoreNettoAScadenza(b).eur,
@@ -98,60 +118,76 @@ export function buildTimeline(bonds, now = new Date()) {
       soon: days != null && days >= 0 && days <= SOGLIA_SCADENZA_GG,
     });
   }
-  return out.sort((a, b) => a.day - b.day || String(a.bond.numero || '').localeCompare(String(b.bond.numero || '')));
+  return out.sort((a, b) => a.day - b.day || Number(b.ritirato) - Number(a.ritirato) || String(a.bond.numero || '').localeCompare(String(b.bond.numero || '')));
 }
 
-/** Raggruppa le scadenze per giorno, con totale netto a scadenza. */
+/** Raggruppa le scadenze per giorno, con totale netto a scadenza (o incassato per i ritirati). */
 export function groupTimelineByDay(items) {
   const map = new Map();
   for (const e of items || []) {
     if (!map.has(e.day)) map.set(e.day, []);
     map.get(e.day).push(e);
   }
-  return [...map.entries()].map(([day, list]) => ({
-    day,
-    days: list[0].days,
-    past: list[0].past,
-    soon: list[0].soon,
-    items: list,
-    count: list.length,
-    totale: Math.round(list.reduce((s, x) => s + x.netto, 0) * 100) / 100,
-  }));
+  return [...map.entries()].map(([day, list]) => {
+    const attivi = list.filter((x) => !x.ritirato);
+    const ritirati = list.filter((x) => x.ritirato);
+    const allRitirati = attivi.length === 0 && ritirati.length > 0;
+    const lead = attivi[0] || list[0];
+    return {
+      day,
+      days: lead.days,
+      past: allRitirati ? true : lead.past,
+      soon: allRitirati ? false : lead.soon,
+      allRitirati,
+      items: list,
+      count: list.length,
+      totale: Math.round(list.reduce((s, x) => s + (x.netto || 0), 0) * 100) / 100,
+    };
+  });
 }
 
 /**
  * Sequenza di nodi per la linea del tempo: anni, mesi, marker «Oggi», giorni.
  * «Oggi» sta tra le date passate e quelle di oggi/future.
+ * Il mese corrente (e l'anno, se manca) è sempre presente attorno a «Oggi»,
+ * anche quando quel mese non ha scadenze in elenco.
  */
-export function nodiLineaTempo(dayGroups) {
+export function nodiLineaTempo(dayGroups, now = new Date()) {
   const nodes = [];
   let lastYear = null;
   let lastMonth = null;
   let oggi = false;
-  const emitOggi = () => {
-    if (!oggi) {
-      nodes.push({ type: 'oggi' });
-      oggi = true;
-    }
-  };
-  for (const g of dayGroups || []) {
-    if (g.days >= 0) emitOggi();
-    const d = new Date(g.day);
-    const year = d.getUTCFullYear();
-    const monthKey = `${year}-${d.getUTCMonth()}`;
+  const nowDay = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  const nowYear = nowDay.getUTCFullYear();
+  const nowMonthKey = `${nowYear}-${nowDay.getUTCMonth()}`;
+  const nowMonthLabel = nowDay.toLocaleDateString('it-IT', { month: 'long', timeZone: 'UTC' });
+
+  const emitYearMonth = (year, monthKey, monthLabel) => {
     if (year !== lastYear) {
       nodes.push({ type: 'year', year });
       lastYear = year;
       lastMonth = null;
     }
     if (monthKey !== lastMonth) {
-      nodes.push({
-        type: 'month',
-        key: monthKey,
-        label: d.toLocaleDateString('it-IT', { month: 'long', timeZone: 'UTC' }),
-      });
+      nodes.push({ type: 'month', key: monthKey, label: monthLabel, current: monthKey === nowMonthKey });
       lastMonth = monthKey;
     }
+  };
+
+  const emitOggi = () => {
+    if (oggi) return;
+    emitYearMonth(nowYear, nowMonthKey, nowMonthLabel);
+    nodes.push({ type: 'oggi' });
+    oggi = true;
+  };
+
+  for (const g of dayGroups || []) {
+    if (g.days >= 0) emitOggi();
+    const d = new Date(g.day);
+    const year = d.getUTCFullYear();
+    const monthKey = `${year}-${d.getUTCMonth()}`;
+    const monthLabel = d.toLocaleDateString('it-IT', { month: 'long', timeZone: 'UTC' });
+    emitYearMonth(year, monthKey, monthLabel);
     nodes.push({ type: 'day', ...g });
   }
   emitOggi();

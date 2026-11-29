@@ -514,17 +514,17 @@ h1.title, .title-lg {
 
 /* Timeline scadenze (come il mockup) */
 .timeline-list { list-style: none; margin: 0; padding: 0; position: relative; display: flex; flex-direction: column; }
-.timeline-list { overflow: visible; padding-left: 4px; }
+.timeline-list { overflow: visible; padding-left: 0; }
 .tli {
   display: grid;
-  grid-template-columns: 24px 1fr;
-  column-gap: 12px;
+  grid-template-columns: var(--tl-col) 1fr;
+  column-gap: var(--space-3);
   position: relative;
   overflow: visible;
 }
 .tli-dot {
   position: relative;
-  width: 24px;
+  width: var(--tl-col);
   overflow: visible;
 }
 .tli-dot::before {
@@ -537,17 +537,24 @@ h1.title, .title-lg {
 .tli-dot::after {
   content: '';
   position: absolute;
-  left: 6px; top: 20px;
-  width: 12px; height: 12px; border-radius: 50%;
+  box-sizing: border-box;
+  left: calc((var(--tl-col) - var(--tl-dot)) / 2);
+  top: 16px;
+  width: var(--tl-dot); height: var(--tl-dot); border-radius: 50%;
   background: var(--card);
   border: 2px solid #c8c3b8;
   z-index: 1;
 }
 .tli.next .tli-dot::after {
   background: var(--petrol); border-color: var(--petrol);
-  box-shadow: 0 0 0 4px #d4ebee; top: 22px;
+  box-shadow: 0 0 0 4px #d4ebee;
 }
-.tli.past .tli-dot::after { background: #e8e6e1; border-color: #d0cec8; top: 16px; }
+.tli.past .tli-dot::after { background: #e8e6e1; border-color: #d0cec8; }
+.tli.is-ritirato .tli-dot::after,
+.tl-oggi .tli-dot::after {
+  top: 50%;
+  transform: translateY(-50%);
+}
 .tli-card {
   display: flex; flex-direction: column; gap: 0; width: 100%; text-align: left; cursor: pointer;
   background: var(--card); border: none; box-shadow: var(--shadow);
@@ -777,7 +784,7 @@ h1.title, .title-lg {
   .bond-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; align-items: stretch; }
   .bond-grid > .card + .card { margin-top: 0; }
   .form-narrow, .settings-wrap { max-width: 680px; }
-  .timeline-list { max-width: 720px; margin-left: auto; margin-right: auto; }
+  .tl-track { max-width: 720px; margin-left: auto; margin-right: auto; }
   .sheet-backdrop { align-items: center; }
   .sheet { border-radius: var(--radius-xl); padding-bottom: 24px; }
   .sheet-handle { display: none; }
@@ -994,21 +1001,35 @@ h1.title, .title-lg {
 .scad-riga-lab { font-weight: var(--fw-semibold); color: var(--petrol); text-transform: uppercase; font-size: var(--fs-micro); letter-spacing: var(--ls-wide); }
 .scad-riga strong { color: var(--text-0); font-weight: var(--fw-bold); }
 
-.tl-track { position: relative; padding-bottom: var(--space-4); }
-.tl-track::before {
-  content: '';
+.tl-track { position: relative; padding: 0 0 var(--space-4) var(--tl-gutter); }
+.tl-rail {
   position: absolute;
-  left: 15px; top: 8px; bottom: 8px;
-  width: 2px;
-  background: var(--border-strong);
-  border-radius: 2px;
+  left: calc(var(--tl-axis) - var(--tl-rail) / 2);
+  top: 0; bottom: 0;
+  width: var(--tl-rail);
+  background: var(--rail);
+  border-radius: var(--tl-rail);
+  pointer-events: none;
+  z-index: 0;
+}
+.tl-rail-hi {
+  position: absolute;
+  left: 0; top: 0;
+  width: 100%;
+  height: var(--tl-hi, 0);
+  background: var(--teal);
+  border-radius: inherit;
 }
 .tl-track .tli-dot::before { display: none; }
+.tl-year, .tl-month, .tl-oggi, .tli {
+  grid-template-columns: var(--tl-col) 1fr;
+  column-gap: var(--space-3);
+}
 .tl-year {
   list-style: none;
   position: relative;
   z-index: 1;
-  display: grid; grid-template-columns: 24px 1fr; column-gap: 12px;
+  display: grid;
   margin: var(--space-3) 0 var(--space-1);
   padding-left: 0;
   font-family: var(--font-display);
@@ -1022,7 +1043,7 @@ h1.title, .title-lg {
   list-style: none;
   position: relative;
   z-index: 1;
-  display: grid; grid-template-columns: 24px 1fr; column-gap: 12px;
+  display: grid;
   margin: var(--space-2) 0 var(--space-1);
   padding-left: 0;
   font-size: var(--fs-caption);
@@ -1031,19 +1052,20 @@ h1.title, .title-lg {
   text-transform: uppercase;
   color: var(--text-1);
 }
+.tl-month.is-current { color: var(--petrol); }
 .tl-oggi {
   list-style: none;
   position: relative;
-  display: grid; grid-template-columns: 24px 1fr; column-gap: 12px;
+  display: grid;
   align-items: center;
   margin: var(--space-3) 0;
   min-height: 32px;
+  z-index: 1;
 }
 .tl-oggi .tli-dot::after {
   background: var(--petrol);
   border-color: var(--petrol);
   box-shadow: 0 0 0 4px var(--next-bg);
-  top: 50%; transform: translateY(-50%);
 }
 .tl-oggi-lab {
   margin-left: 0;
@@ -1072,6 +1094,29 @@ h1.title, .title-lg {
 .tl-track .tli-elenco { margin-top: 6px; gap: 4px; }
 .tl-track .tli-card, .tl-track .tli-bundle { padding: 10px 14px; margin-bottom: 8px; }
 .tli.past .tli-bundle { padding: 10px 14px; margin-bottom: 8px; }
+
+.tli.is-ritirato .tli-dot::after {
+  background: var(--surface-strong);
+  border-color: var(--border-strong);
+}
+.tli-ritirati {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 2px 0 10px; min-width: 0;
+}
+.tli-ritirato {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--space-3); width: 100%; min-width: 0;
+  margin: 0; padding: 4px 0;
+  border: none; background: transparent; cursor: pointer; text-align: left;
+  font: inherit; color: var(--text-1);
+}
+.tli-rit-date {
+  font-size: var(--fs-caption); font-weight: var(--fw-medium);
+  color: var(--faint); font-variant-numeric: tabular-nums;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tli.is-ritirato .tli-amt, .tli-ritirato .tli-amt { color: var(--faint); }
+
 
 
 @media (min-width: 860px) {

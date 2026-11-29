@@ -1,18 +1,45 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { formatDate, formatEUR } from '../lib/quote.js';
 import { buildTimeline, groupTimelineByDay, nodiLineaTempo } from '../lib/scadenze.js';
 
 const gg = (n) => (n === 1 ? '1 giorno' : `${n} giorni`);
 
+function dateRitiro(e) {
+  const ritiro = e.dataRimborso ? formatDate(e.dataRimborso) : null;
+  const scad = e.dataScadenza ? formatDate(e.dataScadenza) : null;
+  if (ritiro && scad && ritiro !== scad) return `${ritiro} · scad. ${scad}`;
+  return ritiro || scad || 'Ritirato';
+}
+
 export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
-  const items = useMemo(() => buildTimeline(bonds), [bonds]);
+  const now = useMemo(() => new Date(), [bonds]);
+  const items = useMemo(() => buildTimeline(bonds, now), [bonds, now]);
   const days = useMemo(() => groupTimelineByDay(items), [items]);
-  const nodes = useMemo(() => nodiLineaTempo(days), [days]);
-  const next = days.find((g) => g.days >= 0);
+  const nodes = useMemo(() => nodiLineaTempo(days, now), [days, now]);
+  const next = days.find((g) => g.days >= 0 && !g.allRitirati);
+  const trackRef = useRef(null);
   const oggiRef = useRef(null);
   const who = (b) => (b.intestatari?.length ? b.intestatari.join(' e ') : 'Nessun intestatario');
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    const oggi = oggiRef.current;
+    if (!track || !oggi) return;
+    const sync = () => {
+      const tr = track.getBoundingClientRect();
+      const dot = oggi.querySelector('.tli-dot') || oggi;
+      const d = dot.getBoundingClientRect();
+      const y = d.top + d.height / 2 - tr.top;
+      track.style.setProperty('--tl-hi', `${Math.max(0, y)}px`);
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(track);
+    ro.observe(oggi);
+    return () => ro.disconnect();
+  }, [nodes]);
+
+  useLayoutEffect(() => {
     const el = oggiRef.current;
     if (!el) return;
     const id = requestAnimationFrame(() => {
@@ -53,7 +80,11 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       ) : (
         <div className="body-pad screen-col">
           <div className="screen-scroll" data-testid="list-scroll">
-            <ol className="timeline-list tl-track">
+            <div className="tl-track" data-testid="tl-track" ref={trackRef}>
+              <div className="tl-rail" aria-hidden="true" data-testid="tl-rail">
+                <div className="tl-rail-hi" data-testid="tl-rail-hi" />
+              </div>
+              <ol className="timeline-list">
               {nodes.map((n) => {
                 if (n.type === 'year') {
                   return (
@@ -65,7 +96,11 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
                 }
                 if (n.type === 'month') {
                   return (
-                    <li key={n.key} className="tl-month" data-testid="tli-mese">
+                    <li
+                      key={n.key}
+                      className={`tl-month${n.current ? ' is-current' : ''}`}
+                      data-testid={n.current ? 'tli-mese-corrente' : 'tli-mese'}
+                    >
                       <span aria-hidden="true" />
                       <span>{n.label}</span>
                     </li>
@@ -81,56 +116,89 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
                 }
                 const g = n;
                 const isNext = next != null && g.day === next.day;
+                const onlyRit = g.allRitirati;
                 return (
                   <li
                     key={g.day}
-                    className={`tli${g.past ? ' past' : ''}${g.soon && !g.past ? ' soon' : ''}${isNext ? ' next' : ''}${g.count > 1 ? ' is-group' : ''}`}
+                    className={`tli${onlyRit ? ' is-ritirato' : ''}${!onlyRit && g.past ? ' past' : ''}${g.soon && !g.past ? ' soon' : ''}${isNext ? ' next' : ''}${g.count > 1 ? ' is-group' : ''}`}
                     data-testid={`scadenza-giorno-${g.day}`}
                     data-count={g.count}
                   >
                     <span className="tli-dot" aria-hidden="true" />
-                    <div className="tli-card tli-bundle">
-                      <div className="tli-head">
-                        <span className="tli-date">{formatDate(g.day)}</span>
-                        {g.count > 1 && (
-                          <span className="pill" data-testid="conteggio-giorno">
-                            {g.count} buoni · {formatEUR(g.totale)}
-                          </span>
-                        )}
-                        {g.past ? (
-                          <span className="pill scaduto">Scaduto</span>
-                        ) : g.soon ? (
-                          <span className="pill warn">{g.days === 0 ? 'Oggi' : `Tra ${gg(g.days)}`}</span>
-                        ) : isNext ? (
-                          <span className="pill next">Prossima</span>
-                        ) : null}
-                      </div>
-                      <ul className="tli-elenco">
+                    {onlyRit ? (
+                      <div className="tli-ritirati">
                         {g.items.map((e) => (
-                          <li key={e.bond.id}>
-                            <button
-                              type="button"
-                              className="tli-line"
-                              data-testid={`tli-buono-${e.bond.id}`}
-                              onClick={() => onOpenBond(e.bond.id)}
-                            >
-                              <span className="tli-line-main">
-                                <span className="tli-name">
-                                  {e.bond.serie || 'Buono'}
-                                  {e.bond.numero ? ` · n. ${e.bond.numero}` : ''}
-                                </span>
-                                <span className="tli-meta">{who(e.bond)}</span>
-                              </span>
-                              <span className="tli-amt">{formatEUR(e.netto)}</span>
-                            </button>
-                          </li>
+                          <button
+                            key={e.bond.id}
+                            type="button"
+                            className="tli-ritirato"
+                            data-testid={`tli-ritirato-${e.bond.id}`}
+                            onClick={() => onOpenBond(e.bond.id)}
+                          >
+                            <span className="tli-rit-date">{dateRitiro(e)}</span>
+                            <span className="tli-amt">{e.incassato == null ? '—' : formatEUR(e.incassato)}</span>
+                          </button>
                         ))}
-                      </ul>
-                    </div>
+                      </div>
+                    ) : (
+                      <div className="tli-card tli-bundle">
+                        <div className="tli-head">
+                          <span className="tli-date">{formatDate(g.day)}</span>
+                          {g.count > 1 && (
+                            <span className="pill" data-testid="conteggio-giorno">
+                              {g.count} buoni · {formatEUR(g.totale)}
+                            </span>
+                          )}
+                          {g.past ? (
+                            <span className="pill scaduto">Scaduto</span>
+                          ) : g.soon ? (
+                            <span className="pill warn">{g.days === 0 ? 'Oggi' : `Tra ${gg(g.days)}`}</span>
+                          ) : isNext ? (
+                            <span className="pill next">Prossima</span>
+                          ) : null}
+                        </div>
+                        <ul className="tli-elenco">
+                          {g.items.map((e) => (
+                            e.ritirato ? (
+                              <li key={e.bond.id}>
+                                <button
+                                  type="button"
+                                  className="tli-ritirato"
+                                  data-testid={`tli-ritirato-${e.bond.id}`}
+                                  onClick={() => onOpenBond(e.bond.id)}
+                                >
+                                  <span className="tli-rit-date">{dateRitiro(e)}</span>
+                                  <span className="tli-amt">{e.incassato == null ? '—' : formatEUR(e.incassato)}</span>
+                                </button>
+                              </li>
+                            ) : (
+                              <li key={e.bond.id}>
+                                <button
+                                  type="button"
+                                  className="tli-line"
+                                  data-testid={`tli-buono-${e.bond.id}`}
+                                  onClick={() => onOpenBond(e.bond.id)}
+                                >
+                                  <span className="tli-line-main">
+                                    <span className="tli-name">
+                                      {e.bond.serie || 'Buono'}
+                                      {e.bond.numero ? ` · n. ${e.bond.numero}` : ''}
+                                    </span>
+                                    <span className="tli-meta">{who(e.bond)}</span>
+                                  </span>
+                                  <span className="tli-amt">{formatEUR(e.netto)}</span>
+                                </button>
+                              </li>
+                            )
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </li>
                 );
               })}
-            </ol>
+              </ol>
+            </div>
           </div>
         </div>
       )}
