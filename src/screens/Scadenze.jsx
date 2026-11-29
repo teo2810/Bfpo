@@ -2,19 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 const frostRoots = new WeakMap();
 import { formatDate, formatEUR } from '../lib/quote.js';
-
-function formatEURMirino(value) {
-  const n = Number(value) || 0;
-  const abs = Math.abs(n);
-  if (abs >= 1e6) {
-    return `${(n / 1e6).toLocaleString('it-IT', { maximumFractionDigits: 1, minimumFractionDigits: 0 })}M €`;
-  }
-  if (abs >= 100000) {
-    return `${Math.round(n / 1000).toLocaleString('it-IT')}k €`;
-  }
-  return `${Math.round(n).toLocaleString('it-IT')} €`;
-}
-
+import { fitLenteSum, formatMirinoRiga, measureSumText, measureYearFourDigits } from '../lib/mirino.js';
 import { buildTimeline, groupTimelineByDay, nodiLineaTempo, sommaSopraMirino } from '../lib/scadenze.js';
 
 const gg = (n) => (n === 1 ? '1 giorno' : `${n} giorni`);
@@ -26,6 +14,18 @@ function dateRitiro(e) {
   return ritiro || scad || 'Ritirato';
 }
 
+
+
+function dotsBudget(mirino) {
+  const n = [mirino.incassato > 0, mirino.daRitirare > 0, mirino.afterOggi && mirino.inArrivo > 0].filter(Boolean).length;
+  if (!n) return 0;
+  return n * 4 + (n - 1) * 2 + 4;
+}
+
+function formatMirinoSumLine(mirino, sumBudget) {
+  const maxText = sumBudget > 0 ? Math.max(0, sumBudget - dotsBudget(mirino)) : null;
+  return formatMirinoRiga(mirino.totale, mirino.count, maxText, maxText != null ? measureSumText : null);
+}
 
 function closestScroller(el) {
   return el.closest('[data-testid="list-scroll"]') || el.closest('.screen-scroll');
@@ -98,6 +98,8 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
   const [mirino, setMirino] = useState({
     incassato: 0, daRitirare: 0, inArrivo: 0, totale: 0, count: 0, afterOggi: false, when: '',
   });
+  const [sumBudget, setSumBudget] = useState(0);
+
   const who = (b) => (b.intestatari?.length ? b.intestatari.join(' e ') : 'Nessun intestatario');
 
   useLayoutEffect(() => {
@@ -217,16 +219,18 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       const lenteH = parseFloat(cs.getPropertyValue('--tl-lente-size')) || 64;
       col.style.setProperty('--tl-mirino-y', `${Math.round(mid - lenteH / 2 - cBox.top)}px`);
       const inset = parseFloat(cs.getPropertyValue('--tl-lente-axis-inset')) || 16;
-      let lenteW = parseFloat(cs.getPropertyValue('--tl-lente-width')) || 164;
+      const padL = parseFloat(cs.getPropertyValue('--tl-lente-pad-left')) || 26;
+      const padR = parseFloat(cs.getPropertyValue('--tl-lente-pad-right')) || 12;
+      const anno = col.querySelector('[data-testid="tl-mirino-anno"]');
+      const yearW = measureYearFourDigits(anno);
+      const lenteW = yearW > 0 ? Math.ceil(yearW + padL + padR) : (parseFloat(cs.getPropertyValue('--tl-lente-width')) || 114);
       const viewRight = Math.min(cBox.right, window.innerWidth) - cBox.left - 6;
       let left = Math.max(6, axis - inset);
       if (left + lenteW > viewRight) left = Math.max(6, viewRight - lenteW);
       col.style.setProperty('--tl-lente-left', `${Math.round(left)}px`);
       col.style.setProperty('--tl-lente-in-axis', `${Math.round(axis - left)}px`);
-      if (left + lenteW > viewRight) {
-        lenteW = Math.max(152, viewRight - left);
-      }
       col.style.setProperty('--tl-lente-width', `${Math.round(lenteW)}px`);
+      col.dataset.lenteYearW = String(Math.round(yearW));
       const glass = 'blur(5px) saturate(1.4) brightness(1.05)';
       for (const el of col.querySelectorAll('.tl-lente')) {
         el.style.backdropFilter = glass;
@@ -354,6 +358,7 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
     ensureSightPad(scroller);
     place();
     sync();
+    if (document.fonts?.ready) document.fonts.ready.then(() => { place(); syncFrost(); });
     scroller.addEventListener('scroll', onScroll, { passive: true });
     const ro = new ResizeObserver(onResize);
     ro.observe(scroller);
@@ -374,6 +379,22 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
     void tot.offsetWidth;
     tot.classList.add('is-tick');
   }, [mirino.count, mirino.totale]);
+
+  useLayoutEffect(() => {
+    const col = colRef.current;
+    const sum = col?.querySelector('[data-testid="tl-mirino-sum"]');
+    if (!col || !sum) return;
+    const cs = getComputedStyle(col);
+    const padL = parseFloat(cs.getPropertyValue('--tl-lente-pad-left')) || 26;
+    const padR = parseFloat(cs.getPropertyValue('--tl-lente-pad-right')) || 12;
+    const lente = col.querySelector('[data-testid="tl-mirino-lente"]');
+    const content = lente ? Math.max(0, lente.getBoundingClientRect().width - padL - padR) : 0;
+    if (content && Math.abs(content - sumBudget) > 0.5) setSumBudget(content);
+    const run = () => fitLenteSum(sum);
+    run();
+    sum.addEventListener('tl-fit', run);
+    return () => sum.removeEventListener('tl-fit', run);
+  }, [mirino.count, mirino.totale, mirino.incassato, mirino.daRitirare, mirino.inArrivo, mirino.afterOggi, sumBudget]);
 
   useLayoutEffect(() => {
     frostRef.current();
@@ -563,9 +584,7 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
                 <span className="tl-lente-anno" data-testid="tl-mirino-anno">{mirino.when}</span>
                 <span className="tl-lente-sum" data-testid="tl-mirino-sum" aria-live="polite">
                   <span className="tl-mirino-tot" data-testid="tl-mirino-totale" data-count={String(mirino.count)} data-value={String(mirino.totale)}>
-                    {mirino.count === 0
-                      ? 'Nessuno'
-                      : `${formatEURMirino(mirino.totale)} · ${mirino.count}`}
+                    {formatMirinoSumLine(mirino, sumBudget)}
                   </span>
                   {mirino.incassato > 0 || mirino.daRitirare > 0 || (mirino.afterOggi && mirino.inArrivo > 0) ? (
                     <span className="tl-mirino-dots">

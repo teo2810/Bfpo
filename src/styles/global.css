@@ -1105,7 +1105,7 @@ h1.title, .title-lg {
   position: absolute;
   left: var(--tl-lente-left, 8px);
   top: 0;
-  width: var(--tl-lente-width, 164px);
+  width: var(--tl-lente-width);
   height: 100%;
   border-radius: var(--tl-lente-radius, 999px);
   overflow: hidden;
@@ -1166,7 +1166,7 @@ h1.title, .title-lg {
   align-items: flex-start;
   justify-content: center;
   gap: 3px;
-  padding: 6px 14px 6px 26px;
+  padding: 6px var(--tl-lente-pad-right) 6px var(--tl-lente-pad-left);
   box-sizing: border-box;
   pointer-events: none;
   text-align: left;
@@ -1182,6 +1182,7 @@ h1.title, .title-lg {
   white-space: nowrap;
   overflow: visible;
   text-align: left;
+  font-variant-numeric: tabular-nums;
   text-shadow:
     0 1px 0 rgba(255, 255, 255, 0.7),
     0 0 4px rgba(255, 255, 255, 0.55);
@@ -1191,9 +1192,11 @@ h1.title, .title-lg {
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
-  gap: 5px;
+  gap: 4px;
+  width: 100%;
   max-width: 100%;
-  font-size: var(--fs-micro);
+  box-sizing: border-box;
+  font-size: var(--tl-lente-sum-size, 10px);
   font-weight: var(--fw-medium);
   letter-spacing: var(--ls-ui);
   line-height: 1;
@@ -1232,12 +1235,12 @@ h1.title, .title-lg {
 .tl-mirino-dots {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   flex-shrink: 0;
 }
 .tl-mirino-dots > span {
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
   background: var(--tl-dot-ritirato);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5);
