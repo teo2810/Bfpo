@@ -195,3 +195,48 @@ export function nodiLineaTempo(dayGroups, now = new Date()) {
   emitOggi();
   return nodes;
 }
+
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+/**
+ * Somma cumulativa delle voci già passate sopra il mirino della timeline.
+ * Ritirati → incassato; scaduti o in scadenza (gialli) → da ritirare (netto);
+ * futuri oltre 90 giorni → in arrivo (netto a scadenza), solo se il mirino
+ * ha già superato Oggi.
+ */
+export function sommaSopraMirino(entries = [], afterOggi = false) {
+  let incassato = 0;
+  let daRitirare = 0;
+  let inArrivo = 0;
+  let nInc = 0;
+  let nDa = 0;
+  let nArr = 0;
+  for (const e of entries) {
+    if (e?.ritirato) {
+      const v = Number(e.incassato ?? e.netto);
+      incassato += Number.isFinite(v) ? v : 0;
+      nInc += 1;
+    } else if (e?.past || e?.soon) {
+      daRitirare += Number(e.netto) || 0;
+      nDa += 1;
+    } else {
+      inArrivo += Number(e.netto) || 0;
+      nArr += 1;
+    }
+  }
+  incassato = round2(incassato);
+  daRitirare = round2(daRitirare);
+  inArrivo = afterOggi ? round2(inArrivo) : 0;
+  const count = nInc + nDa + (afterOggi ? nArr : 0);
+  return {
+    incassato,
+    daRitirare,
+    inArrivo,
+    totale: round2(incassato + daRitirare + inArrivo),
+    count,
+    nInc,
+    nDa,
+    nArr: afterOggi ? nArr : 0,
+    afterOggi: !!afterOggi,
+  };
+}

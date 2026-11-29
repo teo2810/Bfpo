@@ -1,6 +1,6 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { formatDate, formatEUR } from '../lib/quote.js';
-import { buildTimeline, groupTimelineByDay, nodiLineaTempo } from '../lib/scadenze.js';
+import { buildTimeline, groupTimelineByDay, nodiLineaTempo, sommaSopraMirino } from '../lib/scadenze.js';
 
 const gg = (n) => (n === 1 ? '1 giorno' : `${n} giorni`);
 
@@ -30,7 +30,20 @@ function ensureEndPad(scroller, targetScroll) {
   if (!spacer) return;
   const maxWithout = scroller.scrollHeight - spacer.offsetHeight - scroller.clientHeight;
   const extra = Math.max(0, Math.ceil(targetScroll - maxWithout));
-  if (Math.abs(spacer.offsetHeight - extra) > 1) spacer.style.height = `${extra}px`;
+  const next = Math.max(spacer.offsetHeight, extra);
+  if (next - spacer.offsetHeight > 1) spacer.style.height = `${next}px`;
+}
+
+/** Lascia spazio per far passare l'ultimo pallino sopra il mirino a metà viewport. */
+function ensureSightPad(scroller) {
+  if (!scroller) return;
+  const marks = scroller.querySelectorAll('.tli .tli-dot, .tl-oggi .tli-dot');
+  const last = marks[marks.length - 1];
+  if (!last) return;
+  const mid = scroller.getBoundingClientRect().top + scroller.clientHeight * 0.5;
+  const mark = last.getBoundingClientRect();
+  const markY = mark.top + mark.height / 2;
+  ensureEndPad(scroller, scroller.scrollTop + (markY - mid) + 24);
 }
 
 /** Allinea Oggi nella parte alta dello scroller, con l'ultimo mese passato appena visibile in cima. Instant, no smooth. */
@@ -42,6 +55,7 @@ function alignOggi(oggiEl) {
   const sTop = scroller.getBoundingClientRect().top;
   const targetScroll = scroller.scrollTop + (anchor.getBoundingClientRect().top - sTop - pad);
   ensureEndPad(scroller, Math.max(0, targetScroll));
+  ensureSightPad(scroller);
   scroller.scrollTop = Math.max(0, targetScroll);
   const s = scroller.getBoundingClientRect();
   const o = oggiEl.getBoundingClientRect();
@@ -64,6 +78,10 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
   const next = days.find((g) => g.days >= 0 && !g.allRitirati);
   const trackRef = useRef(null);
   const oggiRef = useRef(null);
+  const colRef = useRef(null);
+  const [mirino, setMirino] = useState({
+    incassato: 0, daRitirare: 0, inArrivo: 0, totale: 0, count: 0, afterOggi: false, when: '',
+  });
   const who = (b) => (b.intestatari?.length ? b.intestatari.join(' e ') : 'Nessun intestatario');
 
   useLayoutEffect(() => {
@@ -129,6 +147,88 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
     };
   }, [nodes]);
 
+  useLayoutEffect(() => {
+    const col = colRef.current;
+    const track = trackRef.current;
+    const scroller = track && closestScroller(track);
+    if (!col || !track || !scroller) return;
+    let raf = 0;
+    let lastKey = '';
+    const sightY = () => {
+      const s = scroller.getBoundingClientRect();
+      return s.top + scroller.clientHeight * 0.5;
+    };
+    const axisX = () => {
+      const cs = getComputedStyle(track);
+      const gutter = parseFloat(cs.paddingLeft) || 0;
+      const colW = parseFloat(cs.getPropertyValue('--tl-col')) || 24;
+      return track.getBoundingClientRect().left + gutter + colW / 2 - col.getBoundingClientRect().left;
+    };
+    const markY = (el) => {
+      const dot = el.querySelector('.tli-dot');
+      const box = (dot || el).getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    const place = () => {
+      col.style.setProperty('--tl-mirino-x', `${Math.round(axisX())}px`);
+      const sBox = scroller.getBoundingClientRect();
+      const cBox = col.getBoundingClientRect();
+      col.style.setProperty('--tl-mirino-y', `${Math.round(sBox.top + scroller.clientHeight * 0.5 - cBox.top)}px`);
+    };
+    const sync = () => {
+      const y = sightY();
+      const above = [];
+      let when = '';
+      let afterOggi = false;
+      const oggiEl = oggiRef.current;
+      if (oggiEl) afterOggi = markY(oggiEl) <= y + 2;
+      for (const el of track.querySelectorAll('.tli, .tl-oggi, .tl-month, .tl-year')) {
+        if (markY(el) > y + 2) continue;
+        const label = el.getAttribute('data-mirino-label');
+        if (label) when = label;
+        if (el.classList.contains('tli')) {
+          const day = Number(el.getAttribute('data-day'));
+          const g = days.find((d) => Number(d.day) === day);
+          if (g) above.push(...g.items);
+        }
+      }
+      const somma = sommaSopraMirino(above, afterOggi);
+      const key = `${somma.incassato}|${somma.daRitirare}|${somma.inArrivo}|${somma.count}|${afterOggi}|${when}`;
+      if (key === lastKey) return;
+      lastKey = key;
+      setMirino({ ...somma, when });
+    };
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        sync();
+      });
+    };
+    const onResize = () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        ensureSightPad(scroller);
+        place();
+        sync();
+      });
+    };
+    ensureSightPad(scroller);
+    place();
+    sync();
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    const ro = new ResizeObserver(onResize);
+    ro.observe(scroller);
+    ro.observe(track);
+    ro.observe(col);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      scroller.removeEventListener('scroll', onScroll);
+      ro.disconnect();
+    };
+  }, [nodes, days]);
+
   return (
     <div className="screen screen-enter screen-pin">
       <div className="scad-riga" data-testid="scadenze-hero">
@@ -159,7 +259,7 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
           </div>
         </div>
       ) : (
-        <div className="body-pad screen-col">
+        <div className="body-pad screen-col has-mirino" ref={colRef}>
           <div className="screen-scroll" data-testid="list-scroll">
             <div className="tl-track" data-testid="tl-track" ref={trackRef}>
               <div className="tl-rail" aria-hidden="true" data-testid="tl-rail">
@@ -174,6 +274,7 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
                       className={`tl-year${n.era === 'past' ? ' is-past-year' : ''}`}
                       data-testid={`tli-anno-${n.year}`}
                       data-era={n.era}
+                      data-mirino-label={String(n.year)}
                     >
                       <span aria-hidden="true" />
                       <span>{n.year}</span>
@@ -187,6 +288,7 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
                       className={`tl-month${n.current ? ' is-current' : ''}${n.era === 'past' ? ' is-past-year' : ''}`}
                       data-testid={n.current ? 'tli-mese-corrente' : 'tli-mese'}
                       data-era={n.era}
+                      data-mirino-label={n.label}
                     >
                       <span aria-hidden="true" />
                       <span>{n.label}</span>
@@ -195,7 +297,7 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
                 }
                 if (n.type === 'oggi') {
                   return (
-                    <li key="oggi" className="tl-oggi" data-testid="tli-oggi" ref={oggiRef}>
+                    <li key="oggi" className="tl-oggi" data-testid="tli-oggi" ref={oggiRef} data-mirino-label="Oggi">
                       <span className="tli-dot" aria-hidden="true" />
                       <span className="tl-oggi-lab">Oggi</span>
                     </li>
@@ -210,6 +312,8 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
                     className={`tli${onlyRit ? ' is-ritirato' : ''}${!onlyRit && g.past ? ' past' : ''}${g.soon && !g.past ? ' soon' : ''}${isNext ? ' next' : ''}${g.count > 1 ? ' is-group' : ''}`}
                     data-testid={`scadenza-giorno-${g.day}`}
                     data-count={g.count}
+                    data-day={g.day}
+                    data-mirino-label={formatDate(g.day)}
                   >
                     <span className="tli-dot" aria-hidden="true" data-testid={onlyRit ? 'tli-dot-ritirato' : undefined} />
                     {onlyRit ? (
@@ -287,6 +391,32 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
               </ol>
             </div>
             <div className="tl-end-pad" data-testid="tl-end-pad" aria-hidden="true" />
+          </div>
+          <div
+            className={`tl-mirino${mirino.afterOggi ? ' is-future' : ''}`}
+            data-testid="tl-mirino"
+            data-era={mirino.afterOggi ? 'future' : 'past'}
+          >
+            <span className="tl-mirino-tacca" data-testid="tl-mirino-tacca" aria-hidden="true" />
+            <div className="tl-mirino-pill" data-testid="tl-mirino-pill" aria-live="polite">
+              {mirino.when ? <span className="tl-mirino-when" data-testid="tl-mirino-when">{mirino.when}</span> : null}
+              {mirino.incassato > 0 ? (
+                <span data-testid="tl-mirino-incassato">Incassato {formatEUR(mirino.incassato)}</span>
+              ) : null}
+              {mirino.daRitirare > 0 ? (
+                <span data-testid="tl-mirino-daritirare">Da ritirare {formatEUR(mirino.daRitirare)}</span>
+              ) : null}
+              {mirino.afterOggi && mirino.inArrivo > 0 ? (
+                <span data-testid="tl-mirino-inarrivo">In arrivo {formatEUR(mirino.inArrivo)}</span>
+              ) : null}
+              <span className="tl-mirino-tot" data-testid="tl-mirino-totale">
+                {mirino.count === 0
+                  ? 'Nessun buono sopra'
+                  : ((mirino.incassato > 0) + (mirino.daRitirare > 0) + (mirino.afterOggi && mirino.inArrivo > 0) > 1
+                    ? `${formatEUR(mirino.totale)} · ${mirino.count === 1 ? '1 buono' : `${mirino.count} buoni`}`
+                    : (mirino.count === 1 ? '1 buono' : `${mirino.count} buoni`))}
+              </span>
+            </div>
           </div>
         </div>
       )}
