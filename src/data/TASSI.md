@@ -23,9 +23,9 @@ Il valore a scadenza inserito nel buono, se presente, **resta prioritario**: le 
 ## Origine dei numeri
 
 - **Q, T, U, W, X, Y, Z**: retri dei titoli (confermati anche dalla tabella Poste 2017).
-- **S 5,5 / 6,5 / 7,5 / 9**: confermato da Matteo e allineato alla tabella Poste 2017.
+- **S 5,5 / 6,5 / 7,5 / 9**: verificato e allineato alla tabella Poste 2017.
 - **R 7 / 8 / 9 / 11,5**: letto dalle scansioni e allineato alla tabella Poste 2017. L’**ultimo scaglione (11,5%, anni 16–20 e 21–30) è da verificare** (potrebbe essere 10,5%): in `series.json` ha `"daVerificare": true` e l’app lo segnala in interfaccia.
-- **V**: non è sui retri elencati da Matteo; è nella tabella Poste 2017 (3,5 / 4,15 / 4,75 / 6 / 0,50), inclusa per il riconoscimento automatico dalla data di emissione.
+- **V**: non è sui retri verificati; è nella tabella Poste 2017 (3,5 / 4,15 / 4,75 / 6 / 0,50), inclusa per il riconoscimento automatico dalla data di emissione.
 
 Periodi di emissione: stessa tabella Poste 2017.
 
