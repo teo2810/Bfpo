@@ -302,8 +302,10 @@ h1.title, .title-lg {
 .ring-text strong {
   font-family: var(--font-display); font-size: var(--fs-ring); font-weight: var(--fw-black);
   letter-spacing: var(--ls-tight); color: var(--on-brand); font-variant-numeric: tabular-nums;
-  max-width: 100%; overflow: hidden; line-height: 1.05; white-space: nowrap;
+  width: max-content; max-width: 100%; align-self: center;
+  overflow: hidden; line-height: 1.05; white-space: nowrap;
 }
+.ring-text strong.is-amount { font-size: var(--fs-ring-amount); }
 .ring-text span {
   margin-top: 2px; font-size: var(--fs-ring-caption); font-weight: var(--fw-semibold); letter-spacing: 0;
   text-transform: uppercase; color: var(--on-brand-muted);
@@ -313,9 +315,13 @@ h1.title, .title-lg {
 
 .split-bar { display: flex; gap: 3px; height: 6px; margin: var(--space-4) 0 var(--space-3); }
 .split-bar span { display: block; height: 100%; border-radius: 999px; transition: flex 400ms var(--ease-out); }
-.split-bar .cap, .legend .dot.cap, .stat-hero .legend .dot.cap { background: var(--gold); }
-.split-bar .int, .legend .dot.int, .stat-hero .legend .dot.int { background: var(--interest); }
+.split-bar .cap, .legend .dot.cap, .stat-hero .legend .dot.cap, .hero-legend .dot.cap { background: var(--gold); }
+.split-bar .int, .legend .dot.int, .stat-hero .legend .dot.int, .hero-legend .dot.int { background: var(--interest); }
 .split-bar .int.neg, .dot.int.neg { background: var(--coral); }
+.split-bar .pronti, .legend .dot.pronti, .hero-legend .dot.pronti { background: var(--mint-bright); }
+.split-bar .arrivo, .legend .dot.arrivo, .hero-legend .dot.arrivo { background: var(--amber); }
+.split-bar .resto { background: rgba(246, 241, 232, 0.28); }
+.hero-sub.hero-prossima { color: var(--on-brand-muted); }
 
 .hero-main:has(.hero-count) .split-bar { margin: var(--space-2) 0 2px; }
 .hero-count {
@@ -353,8 +359,11 @@ h1.title, .title-lg {
 
 
 .hero-legend {
-  display: flex; justify-content: space-between; gap: 12px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+  min-width: 0;
 }
+.hero-legend > div { min-width: 0; }
+.hero-legend .leg-name, .hero-legend .leg-val { white-space: nowrap; }
 .leg-name {
   display: flex; align-items: center; gap: var(--space-2);
   font-size: var(--fs-micro); font-weight: var(--fw-medium); color: var(--on-brand-muted);

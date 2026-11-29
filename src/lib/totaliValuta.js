@@ -1,5 +1,5 @@
 /** Totali nominale, netto a scadenza e somma complessiva (attivi + ritirati). */
-import { quoteBond, nominaleEUR, amountToEur, normalizeValuta, formatLire, formatEUR, daysUntil } from './quote.js';
+import { quoteBond, nominaleEUR, amountToEur, normalizeValuta, formatLire, formatEUR, daysUntil, addYears, localDayOf } from './quote.js';
 import { isRitirato } from './ritirati.js';
 
 function toNum(v) {
@@ -205,4 +205,99 @@ export function formatNominaleBreve({ hasITL, hasEUR, nominaleItl, nominaleEur }
   if (hasITL) parts.push(formatLireBreve(nominaleItl));
   if (hasEUR) parts.push(formatEurBreve(nominaleEur));
   return parts.join(' · ');
+}
+
+/** Anni di prescrizione dei BFP ordinari (D.P.R. 14 marzo 2001, n. 144 e prassi Poste): 10 anni dalla scadenza. */
+export const PRESCRIZIONE_ANNI_BFP = 10;
+
+/** Data di prescrizione del buono: quella indicata, altrimenti scadenza + 10 anni. */
+export function dataPrescrizioneDi(bond) {
+  if (bond?.dataPrescrizione) return bond.dataPrescrizione;
+  if (!bond?.dataScadenza) return null;
+  const d = addYears(bond.dataScadenza, PRESCRIZIONE_ANNI_BFP);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** True se la prescrizione è già scaduta (giorno precedente a oggi). Il giorno stesso resta incassabile. */
+export function isPrescritto(bond, now = new Date()) {
+  if (!bond || isRitirato(bond)) return false;
+  const d = daysUntil(dataPrescrizioneDi(bond), now);
+  return d != null && d < 0;
+}
+
+/**
+ * Fine della finestra «in arrivo»: l’ultimo giorno tra la fine del mese successivo
+ * e oggi + 60 giorni (si prende la data più lontana), come mezzanotte UTC.
+ */
+export function fineFinestraIncasso(now = new Date()) {
+  const today = localDayOf(now);
+  const d = new Date(today);
+  const fineMeseSucc = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 2, 0);
+  const piu60 = today + 60 * 86400000;
+  return new Date(Math.max(fineMeseSucc, piu60));
+}
+
+/**
+ * Classificazione per l’incasso: «pronti» (già scaduto e non prescritto),
+ * «arrivo» (scade entro la finestra), «prescritto», «altro», o null se ritirato.
+ */
+export function classificaIncasso(bond, now = new Date()) {
+  if (!bond || isRitirato(bond)) return null;
+  if (isPrescritto(bond, now)) return 'prescritto';
+  const dScad = daysUntil(bond.dataScadenza, now);
+  if (dScad == null) return 'altro';
+  if (dScad <= 0) return 'pronti';
+  const dFine = daysUntil(fineFinestraIncasso(now).toISOString(), now);
+  if (dFine != null && dScad <= dFine) return 'arrivo';
+  return 'altro';
+}
+
+/**
+ * Somme nette a scadenza (valoreNettoAScadenza) dei buoni pronti / in arrivo / altri,
+ * sul insieme passato (tipicamente già filtrato «da ritirare»).
+ */
+export function riepilogoIncasso(bonds, now = new Date()) {
+  const empty = () => ({ eur: 0, count: 0 });
+  const out = {
+    pronti: empty(),
+    arrivo: empty(),
+    prescritti: empty(),
+    altro: empty(),
+    totale: empty(),
+    entro: fineFinestraIncasso(now).toISOString(),
+    nextFutura: null,
+  };
+  for (const b of bonds || []) {
+    if (isRitirato(b)) continue;
+    const eur = valoreNettoAScadenza(b).eur;
+    const kind = classificaIncasso(b, now) || 'altro';
+    const bucket = kind === 'pronti' ? out.pronti : kind === 'arrivo' ? out.arrivo : kind === 'prescritto' ? out.prescritti : out.altro;
+    bucket.eur += eur;
+    bucket.count += 1;
+    out.totale.eur += eur;
+    out.totale.count += 1;
+    const dScad = daysUntil(b.dataScadenza, now);
+    if (dScad != null && dScad > 0 && (out.nextFutura == null || b.dataScadenza < out.nextFutura)) {
+      out.nextFutura = b.dataScadenza;
+    }
+  }
+  for (const k of ['pronti', 'arrivo', 'prescritti', 'altro', 'totale']) {
+    out[k].eur = round2(out[k].eur);
+    out[k].eurInteri = Math.round(out[k].eur);
+  }
+  return out;
+}
+
+/**
+ * Importo intero in euro per l’anello (22px, 120px).
+ * Sotto 10.000 €: «1.136 €». Oltre, forma compatta «12,3k €» o «1,2 mln €»
+ * perché la cifra intera non entrerebbe nel disco.
+ */
+export function formatEurAnello(value) {
+  const n = Math.round(Number(value) || 0);
+  const sign = n < 0 ? '-' : '';
+  const abs = Math.abs(n);
+  if (abs >= 1_000_000) return `${sign}${fmtItShort(abs / 1_000_000)} mln €`;
+  if (abs >= 10_000) return `${sign}${fmtItShort(abs / 1000)}k €`;
+  return `${sign}${String(abs).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €`;
 }

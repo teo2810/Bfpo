@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { quoteBond, formatEUR, formatLire, formatDate, formatPct, formatPctInt, daysUntil, maturazione, nominaleEUR, valoreScadenzaEUR } from '../lib/quote.js';
 import { isRitirato, riepilogoRitirati } from '../lib/ritirati.js';
-import { riepilogoComplessivo, riepilogoDaRitirare, formatNominaleBreve, valoreNettoAScadenza, conteggioBuoni } from '../lib/totaliValuta.js';
+import { riepilogoComplessivo, riepilogoDaRitirare, formatNominaleBreve, valoreNettoAScadenza, conteggioBuoni, riepilogoIncasso, formatEurAnello } from '../lib/totaliValuta.js';
 import { livelloScadenza } from '../lib/scadenze.js';
 import { savePortfolio, assignBondsToPortfolio } from '../lib/db.js';
 import IncludiBuoni from '../components/IncludiBuoni.jsx';
@@ -178,10 +178,6 @@ function BondRow({ bond, quote, urgency, portfolio, mat, onOpen, ritirato = fals
 
 const DOT_MAX = 12;
 
-function formatDataBreve(value) {
-  return formatDate(value).replace(/\s+\d{4}$/, '');
-}
-
 function HeroConteggio({ fatti, totale, etichetta, tono = 'cap' }) {
   if (totale <= 0) return null;
   const testo = `${etichetta} ${fatti} di ${totale} ${totale === 1 ? 'buono' : 'buoni'}`;
@@ -282,17 +278,17 @@ export default function Home({
   })).filter(inPf);
   const vistaRitirare = filter === 'ritirare';
   const daRitirare = useMemo(() => riepilogoDaRitirare(visible.map((e) => e.bond)), [visible]);
+  const incasso = useMemo(() => riepilogoIncasso(visible.map((e) => e.bond)), [visible]);
   const conta = useMemo(() => conteggioBuoni(bonds), [bonds]);
   const signedEUR = (n) => (n > 0 ? `+${formatEUR(n)}` : formatEUR(n));
+  const formatDataEntro = (iso) => {
+    if (!iso) return '';
+    return new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', '');
+  };
   const detValute = [
     comp.hasITL ? formatLire(comp.nominaleItl) : null,
     comp.hasEUR ? formatEUR(comp.nominaleEur) : null,
   ].filter(Boolean).join(' + ');
-  const detValuteDr = [
-    daRitirare.hasITL ? formatLire(daRitirare.nominaleItl) : null,
-    daRitirare.hasEUR ? formatEUR(daRitirare.nominaleEur) : null,
-  ].filter(Boolean).join(' + ');
-  const nextDays = daRitirare.nextScadenza != null ? daysUntil(daRitirare.nextScadenza) : null;
 
   const notVerified =
     lastOpenedPrevious && (Date.now() - new Date(lastOpenedPrevious).getTime()) / 86400000 > 90;
@@ -372,14 +368,13 @@ export default function Home({
             ) : vistaRitirare ? (
               <>
                 <p className="value is-stima" data-testid="ritirare-netto">{formatEUR(daRitirare.netto)}</p>
-                <p className="hero-sub" data-testid="hero-delta">
-                  {daRitirare.count === 0 ? 'Nessun buono da ritirare' : `interessi ${signedEUR(daRitirare.interessi)}`}
+                <p className="hero-sub hero-prossima" data-testid="ritirare-prossima">
+                  {daRitirare.count === 0
+                    ? 'Nessun buono da ritirare'
+                    : incasso.nextFutura
+                      ? `Prossima scadenza ${formatDate(incasso.nextFutura)}`
+                      : 'Nessuna scadenza futura'}
                 </p>
-                {detValuteDr ? (
-                  <p className="hero-sub hero-nom" data-testid="hero-valute-det" title={`Nominale ${detValuteDr}`}>
-                    Nominale {formatNominaleBreve(daRitirare)}
-                  </p>
-                ) : null}
               </>
             ) : (
               <>
@@ -404,10 +399,12 @@ export default function Home({
             />
           ) : vistaRitirare ? (
             <Ring
-              value={nextDays == null ? 0 : nextDays < 0 ? 1 : Math.max(0, 1 - nextDays / 90)}
-              label={daRitirare.nextScadenza ? formatDataBreve(daRitirare.nextScadenza) : '—'}
-              caption={nextDays == null ? 'prossima' : nextDays < 0 ? 'scaduta' : nextDays === 0 ? 'oggi' : 'prossima'}
-              stroke={nextDays != null && nextDays < 0 ? 'var(--coral)' : 'var(--ring)'}
+              label={formatEurAnello(incasso.pronti.eurInteri)}
+              caption="pronti"
+              segments={[
+                { frac: incasso.totale.eur > 0 ? incasso.pronti.eur / incasso.totale.eur : 0, stroke: 'var(--mint-bright)' },
+                { frac: incasso.totale.eur > 0 ? incasso.arrivo.eur / incasso.totale.eur : 0, stroke: 'var(--amber)' },
+              ]}
             />
           ) : (
             <Ring value={matTot} label={matTot == null ? '—' : `${pct(matTot)}%`} caption="interessi maturati" />
@@ -428,8 +425,9 @@ export default function Home({
             )
           ) : vistaRitirare ? (
             <>
-              <span className="cap" style={{ flex: Math.max(daRitirare.nominale, 0.0001) }} data-testid="barra-nominale" />
-              <span className="int" style={{ flex: Math.max(Math.max(daRitirare.interessi, 0), 0.0001) }} data-testid="barra-interessi" />
+              <span className="pronti" style={{ flex: Math.max(incasso.pronti.eur, 0.0001) }} data-testid="barra-pronti" />
+              <span className="arrivo" style={{ flex: Math.max(incasso.arrivo.eur, 0.0001) }} data-testid="barra-arrivo" />
+              <span className="resto" style={{ flex: Math.max(incasso.totale.eur - incasso.pronti.eur - incasso.arrivo.eur, 0.0001) }} data-testid="barra-resto" />
             </>
           ) : (
             <>
@@ -461,12 +459,23 @@ export default function Home({
           ) : vistaRitirare ? (
             <>
               <div>
-                <div className="leg-name"><span className="dot cap" />Nominale</div>
-                <div className="leg-val" data-testid="ritirare-nominale">{formatEUR(daRitirare.nominale)}</div>
+                <div className="leg-name"><span className="dot pronti" />Pronti ora</div>
+                <div className="leg-val" data-testid="ritirare-pronti">
+                  {formatEurAnello(incasso.pronti.eurInteri)}
+                  {' · '}
+                  {incasso.pronti.count === 1 ? '1 buono' : `${incasso.pronti.count} buoni`}
+                </div>
               </div>
-              <div>
-                <div className="leg-name"><span className="dot int" />Interessi</div>
-                <div className="leg-val" data-testid="ritirare-interessi">{signedEUR(daRitirare.interessi)}</div>
+              <div data-testid="ritirare-arrivo">
+                <div className="leg-name">
+                  <span className="dot arrivo" />
+                  In arrivo{incasso.arrivo.count > 0 ? ` · entro ${formatDataEntro(incasso.entro)}` : ''}
+                </div>
+                <div className="leg-val">
+                  {formatEurAnello(incasso.arrivo.eurInteri)}
+                  {' · '}
+                  {incasso.arrivo.count === 1 ? '1 buono' : `${incasso.arrivo.count} buoni`}
+                </div>
               </div>
             </>
           ) : (
