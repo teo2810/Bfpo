@@ -214,29 +214,29 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       const cBox = col.getBoundingClientRect();
       const mid = sBox.top + scroller.clientHeight * sightRatio();
       const cs = getComputedStyle(col);
-      const lenteH = parseFloat(cs.getPropertyValue('--tl-lente-size')) || 56;
+      const lenteH = parseFloat(cs.getPropertyValue('--tl-lente-size')) || 72;
       col.style.setProperty('--tl-mirino-y', `${Math.round(mid - lenteH / 2 - cBox.top)}px`);
       const inset = parseFloat(cs.getPropertyValue('--tl-lente-axis-inset')) || 16;
-      let lenteW = parseFloat(cs.getPropertyValue('--tl-lente-width')) || 128;
+      let lenteW = parseFloat(cs.getPropertyValue('--tl-lente-width')) || 140;
       const viewRight = Math.min(cBox.right, window.innerWidth) - cBox.left - 6;
       let left = Math.max(6, axis - inset);
       if (left + lenteW > viewRight) left = Math.max(6, viewRight - lenteW);
       col.style.setProperty('--tl-lente-left', `${Math.round(left)}px`);
       col.style.setProperty('--tl-lente-in-axis', `${Math.round(axis - left)}px`);
       const anno = col.querySelector('[data-testid="tl-mirino-anno"]');
-      if (anno && anno.textContent.trim()) {
-        const range = document.createRange();
-        range.selectNodeContents(anno);
-        const textW = range.getBoundingClientRect().width || anno.scrollWidth;
-        const need = Math.ceil(textW) + Math.max(0, axis - left) + 8 + 14;
-        lenteW = Math.max(128, need);
-        if (left + lenteW > viewRight) {
-          lenteW = Math.max(96, viewRight - left);
-        }
-        col.style.setProperty('--tl-lente-width', `${Math.round(lenteW)}px`);
+      const sum = col.querySelector('[data-testid="tl-mirino-sum"]');
+      const measure = (el) => {
+        if (!el) return 0;
+        return el.scrollWidth || el.getBoundingClientRect().width;
+      };
+      const need = Math.max(measure(anno), measure(sum)) + 32;
+      lenteW = Math.max(140, Math.ceil(need));
+      if (left + lenteW > viewRight) {
+        lenteW = Math.max(112, viewRight - left);
       }
+      col.style.setProperty('--tl-lente-width', `${Math.round(lenteW)}px`);
       const glass = 'blur(5px) saturate(1.4) brightness(1.05)';
-      for (const el of col.querySelectorAll('.tl-lente, .tl-mirino-pill')) {
+      for (const el of col.querySelectorAll('.tl-lente')) {
         el.style.backdropFilter = glass;
         el.style.webkitBackdropFilter = glass;
       }
@@ -303,7 +303,6 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
     };
     const syncFrost = () => {
       fillFrost(col.querySelector('[data-testid="tl-mirino-lente"]'));
-      fillFrost(col.querySelector('[data-testid="tl-mirino-pill"]'));
     };
     frostRef.current = syncFrost;
     const hideYearUnder = () => {
@@ -564,40 +563,36 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
             data-count={String(mirino.count)}
             data-totale={String(mirino.totale)}
           >
-            <div className="tl-lente" data-testid="tl-mirino-lente" aria-hidden="true">
+            <div className="tl-lente" data-testid="tl-mirino-lente">
               <div className="tl-lente-frost" aria-hidden="true">
                 <div className="tl-lente-frost-inner" data-frost-inner="" />
               </div>
-              <span className="tl-lente-anno" data-testid="tl-mirino-anno">{mirino.when}</span>
-              <span className="tl-lente-glass" />
+              <div className="tl-lente-body">
+                <span className="tl-lente-anno" data-testid="tl-mirino-anno">{mirino.when}</span>
+                <span className="tl-lente-sum" data-testid="tl-mirino-sum" aria-live="polite">
+                  <span className="tl-mirino-tot" data-testid="tl-mirino-totale" data-count={String(mirino.count)} data-value={String(mirino.totale)}>
+                    {mirino.count === 0
+                      ? 'Nessuno'
+                      : `${formatEURMirino(mirino.totale)} · ${mirino.count}`}
+                  </span>
+                  {mirino.incassato > 0 || mirino.daRitirare > 0 || (mirino.afterOggi && mirino.inArrivo > 0) ? (
+                    <span className="tl-mirino-dots">
+                      {mirino.incassato > 0 ? (
+                        <span data-testid="tl-mirino-incassato" data-value={String(mirino.incassato)} title={`Incassato ${formatEUR(mirino.incassato)}`} />
+                      ) : null}
+                      {mirino.daRitirare > 0 ? (
+                        <span data-testid="tl-mirino-daritirare" data-value={String(mirino.daRitirare)} title={`Da ritirare ${formatEUR(mirino.daRitirare)}`} />
+                      ) : null}
+                      {mirino.afterOggi && mirino.inArrivo > 0 ? (
+                        <span data-testid="tl-mirino-inarrivo" data-value={String(mirino.inArrivo)} title={`In arrivo ${formatEUR(mirino.inArrivo)}`} />
+                      ) : null}
+                    </span>
+                  ) : null}
+                </span>
+              </div>
+              <span className="tl-lente-glass" aria-hidden="true" />
             </div>
             <span className="tl-mirino-tacca" data-testid="tl-mirino-tacca" aria-hidden="true" />
-            <div className="tl-mirino-pill" data-testid="tl-mirino-pill" aria-live="polite">
-              <div className="tl-mirino-pill-frost" aria-hidden="true">
-                <div className="tl-mirino-pill-frost-inner" data-frost-inner="" />
-              </div>
-              {mirino.when ? <span className="tl-mirino-when" data-testid="tl-mirino-when">{mirino.when}</span> : null}
-              <span className="tl-mirino-row">
-                <span className="tl-mirino-tot" data-testid="tl-mirino-totale" data-count={String(mirino.count)} data-value={String(mirino.totale)}>
-                  {mirino.count === 0
-                    ? 'Nessuno'
-                    : `${formatEURMirino(mirino.totale)} · ${mirino.count}`}
-                </span>
-                {mirino.incassato > 0 || mirino.daRitirare > 0 || (mirino.afterOggi && mirino.inArrivo > 0) ? (
-                  <span className="tl-mirino-dots">
-                    {mirino.incassato > 0 ? (
-                      <span data-testid="tl-mirino-incassato" data-value={String(mirino.incassato)} title={`Incassato ${formatEUR(mirino.incassato)}`} />
-                    ) : null}
-                    {mirino.daRitirare > 0 ? (
-                      <span data-testid="tl-mirino-daritirare" data-value={String(mirino.daRitirare)} title={`Da ritirare ${formatEUR(mirino.daRitirare)}`} />
-                    ) : null}
-                    {mirino.afterOggi && mirino.inArrivo > 0 ? (
-                      <span data-testid="tl-mirino-inarrivo" data-value={String(mirino.inArrivo)} title={`In arrivo ${formatEUR(mirino.inArrivo)}`} />
-                    ) : null}
-                  </span>
-                ) : null}
-              </span>
-            </div>
           </div>
         </div>
       )}

@@ -57,8 +57,8 @@
   --tl-dot-ritirato: #9a968f;
   --tl-rail: 2px;
   --tl-axis: calc(var(--tl-gutter) + var(--tl-col) / 2);
-  --tl-lente-size: 56px;
-  --tl-lente-width: 128px;
+  --tl-lente-size: 72px;
+  --tl-lente-width: 140px;
   --tl-lente-axis-inset: 16px;
   --tl-lente-radius: 999px;
   --tl-lente-sight: 0.47;
