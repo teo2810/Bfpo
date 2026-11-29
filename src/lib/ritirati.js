@@ -93,3 +93,23 @@ export function riepilogoRitirati(bonds) {
     : null;
   return { incassato, nominale, differenza, rendimento, tassoMedio, durataMedia };
 }
+
+/**
+ * Frazioni dell'anello Ritirati: capitale vs interessi.
+ * Rendimento ≥ 0: la base è l'incassato (nominale + interessi).
+ * Rendimento negativo: la base è il nominale (incassato recuperato + perdita).
+ */
+export function segmentiResa(recap) {
+  const inc = Number(recap?.incassato) || 0;
+  const nom = Number(recap?.nominale) || 0;
+  const diff = recap?.differenza == null ? inc - nom : Number(recap.differenza);
+  if (!(diff < 0)) {
+    const base = inc;
+    if (!(base > 0)) return { cap: 0, int: 0, neg: false, base: 0 };
+    return { cap: nom / base, int: diff / base, neg: false, base };
+  }
+  const base = nom;
+  if (!(base > 0)) return { cap: 0, int: 0, neg: true, base: 0 };
+  return { cap: inc / base, int: (-diff) / base, neg: true, base };
+}
+

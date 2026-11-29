@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { quoteBond, formatEUR, formatLire, formatDate, formatPct, formatPctInt, daysUntil, maturazione, nominaleEUR, valoreScadenzaEUR } from '../lib/quote.js';
-import { isRitirato, riepilogoRitirati } from '../lib/ritirati.js';
+import { isRitirato, riepilogoRitirati, segmentiResa } from '../lib/ritirati.js';
 import { riepilogoComplessivo, riepilogoDaRitirare, formatNominaleBreve, valoreNettoAScadenza, conteggioBuoni, riepilogoIncasso, formatEurAnello } from '../lib/totaliValuta.js';
 import { livelloScadenza } from '../lib/scadenze.js';
 import { savePortfolio, assignBondsToPortfolio } from '../lib/db.js';
@@ -247,6 +247,7 @@ export default function Home({
       .sort((a, b) => String(b.bond.dataRimborso || '').localeCompare(String(a.bond.dataRimborso || '')));
   }, [bonds]);
   const recap = useMemo(() => riepilogoRitirati(bonds), [bonds]);
+  const resa = useMemo(() => segmentiResa(recap), [recap]);
   const comp = useMemo(() => riepilogoComplessivo(bonds), [bonds]);
 
   const sorted = [...enriched].sort(byCriticalDays);
@@ -345,7 +346,7 @@ export default function Home({
         </div>
       )}
 
-      <header className="stat-hero hero-main" data-testid="home-hero">
+      <header className={`stat-hero hero-main${vistaRitirati ? ' is-ritirati' : ''}`} data-testid="home-hero">
         {LEAF}{LEAF2}
         <div className="hero-top">
           <div style={{ minWidth: 0 }}>
@@ -392,10 +393,12 @@ export default function Home({
           </div>
           {vistaRitirati ? (
             <Ring
-              value={recap.rendimento == null ? 0 : Math.min(1, Math.abs(recap.rendimento))}
               label={formatPctInt(recap.rendimento)}
               caption="resa"
-              stroke={recap.differenza < 0 ? 'var(--coral)' : 'var(--ring)'}
+              segments={[
+                { frac: resa.cap, stroke: 'var(--gold)' },
+                { frac: resa.int, stroke: resa.neg ? 'var(--coral)' : 'var(--interest)' },
+              ]}
             />
           ) : vistaRitirare ? (
             <Ring
@@ -410,20 +413,9 @@ export default function Home({
             <Ring value={matTot} label={matTot == null ? '—' : `${pct(matTot)}%`} caption="interessi maturati" />
           )}
         </div>
+        {!vistaRitirati && (
         <div className="split-bar" aria-hidden="true">
-          {vistaRitirati ? (
-            recap.differenza >= 0 ? (
-              <>
-                <span className="cap" style={{ flex: Math.max(recap.nominale, 0.0001) }} />
-                <span className="int" style={{ flex: Math.max(recap.differenza, 0.0001) }} />
-              </>
-            ) : (
-              <>
-                <span className="cap" style={{ flex: Math.max(recap.incassato, 0.0001) }} />
-                <span className="int neg" style={{ flex: Math.max(-recap.differenza, 0.0001) }} />
-              </>
-            )
-          ) : vistaRitirare ? (
+          {vistaRitirare ? (
             <>
               <span className="pronti" style={{ flex: Math.max(incasso.pronti.eur, 0.0001) }} data-testid="barra-pronti" />
               <span className="arrivo" style={{ flex: Math.max(incasso.arrivo.eur, 0.0001) }} data-testid="barra-arrivo" />
@@ -436,6 +428,7 @@ export default function Home({
             </>
           )}
         </div>
+        )}
         {!vistaRitirati && !onBack && (
           <HeroConteggio
             fatti={vistaRitirare ? conta.daRitirare : conta.ritirati}
@@ -453,7 +446,7 @@ export default function Home({
               </div>
               <div>
                 <div className="leg-name"><span className={`dot int${recap.differenza < 0 ? ' neg' : ''}`} />Rendimento</div>
-                <div className="leg-val">{formatEUR(recap.differenza)}{recap.rendimento != null ? ` · ${formatPct(recap.rendimento)}` : ''}</div>
+                <div className="leg-val">{formatEUR(recap.differenza)}</div>
               </div>
             </>
           ) : vistaRitirare ? (

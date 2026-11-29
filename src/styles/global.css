@@ -358,12 +358,14 @@ h1.title, .title-lg {
 .bond-row.is-compact .pill { margin: 2px 0 0 0; align-self: flex-end; }
 
 
+/* Stesso blocco verticale della vecchia split-bar, così l'altezza resta allineata a Tutti e Da ritirare. */
+.hero-main.is-ritirati .hero-legend { margin-top: calc(var(--space-4) + 6px + var(--space-3)); }
 .hero-legend {
   display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
   min-width: 0;
 }
 .hero-legend > div { min-width: 0; }
-.hero-legend .leg-name, .hero-legend .leg-val { white-space: nowrap; }
+.hero-legend .leg-name, .hero-legend .leg-val { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .leg-name {
   display: flex; align-items: center; gap: var(--space-2);
   font-size: var(--fs-micro); font-weight: var(--fw-medium); color: var(--on-brand-muted);
