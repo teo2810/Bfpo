@@ -1105,7 +1105,7 @@ h1.title, .title-lg {
   position: absolute;
   left: var(--tl-lente-left, 8px);
   top: 0;
-  width: var(--tl-lente-width, 128px);
+  width: var(--tl-lente-width, 192px);
   height: 100%;
   border-radius: var(--tl-lente-radius, 999px);
   overflow: hidden;
@@ -1166,7 +1166,7 @@ h1.title, .title-lg {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 8px 14px 8px 18px;
+  padding: 6px 20px 6px 22px;
   box-sizing: border-box;
   pointer-events: none;
 }
@@ -1200,7 +1200,6 @@ h1.title, .title-lg {
   white-space: nowrap;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7), 0 0 4px rgba(255, 255, 255, 0.55);
 }
-.tl-mirino.is-past .tl-lente-anno,
 .tl-mirino.is-past .tl-lente-sum,
 .tl-mirino.is-past .tl-mirino-tot { color: var(--tl-year-past); }
 .tl-year.is-under-lente > span:last-child { visibility: hidden; }

@@ -214,10 +214,10 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       const cBox = col.getBoundingClientRect();
       const mid = sBox.top + scroller.clientHeight * sightRatio();
       const cs = getComputedStyle(col);
-      const lenteH = parseFloat(cs.getPropertyValue('--tl-lente-size')) || 72;
+      const lenteH = parseFloat(cs.getPropertyValue('--tl-lente-size')) || 64;
       col.style.setProperty('--tl-mirino-y', `${Math.round(mid - lenteH / 2 - cBox.top)}px`);
       const inset = parseFloat(cs.getPropertyValue('--tl-lente-axis-inset')) || 16;
-      let lenteW = parseFloat(cs.getPropertyValue('--tl-lente-width')) || 140;
+      let lenteW = parseFloat(cs.getPropertyValue('--tl-lente-width')) || 192;
       const viewRight = Math.min(cBox.right, window.innerWidth) - cBox.left - 6;
       let left = Math.max(6, axis - inset);
       if (left + lenteW > viewRight) left = Math.max(6, viewRight - lenteW);
@@ -230,9 +230,9 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
         return el.scrollWidth || el.getBoundingClientRect().width;
       };
       const need = Math.max(measure(anno), measure(sum)) + 32;
-      lenteW = Math.max(140, Math.ceil(need));
+      lenteW = Math.max(192, Math.ceil(need));
       if (left + lenteW > viewRight) {
-        lenteW = Math.max(112, viewRight - left);
+        lenteW = Math.max(168, viewRight - left);
       }
       col.style.setProperty('--tl-lente-width', `${Math.round(lenteW)}px`);
       const glass = 'blur(5px) saturate(1.4) brightness(1.05)';
