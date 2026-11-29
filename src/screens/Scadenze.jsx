@@ -171,12 +171,19 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       return box.top + box.height / 2;
     };
     const place = () => {
-      col.style.setProperty('--tl-mirino-x', `${Math.round(axisX())}px`);
+      const axis = axisX();
+      col.style.setProperty('--tl-mirino-x', `${Math.round(axis)}px`);
       const sBox = scroller.getBoundingClientRect();
       const cBox = col.getBoundingClientRect();
-      const tBox = track.getBoundingClientRect();
       col.style.setProperty('--tl-mirino-y', `${Math.round(sBox.top + scroller.clientHeight * 0.5 - cBox.top)}px`);
-      col.style.setProperty('--tl-pill-right', `${Math.max(8, Math.round(cBox.right - tBox.right) + 8)}px`);
+      const cs = getComputedStyle(col);
+      const lenteW = parseFloat(cs.getPropertyValue('--tl-lente-width')) || 168;
+      const inset = parseFloat(cs.getPropertyValue('--tl-lente-axis-inset')) || 20;
+      const pad = 8;
+      const minLeft = Math.max(pad, sBox.left - cBox.left + pad, 0);
+      const maxLeft = Math.min(cBox.width, sBox.right - cBox.left) - lenteW - pad;
+      const left = Math.max(minLeft, Math.min(axis - inset, Math.max(minLeft, maxLeft)));
+      col.style.setProperty('--tl-lente-left', `${Math.round(left)}px`);
     };
     const cloneHost = () => col.querySelector('[data-testid="tl-mirino-clone"]');
     const shadowOf = (host) => {
@@ -233,10 +240,13 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       const scale = parseFloat(getComputedStyle(col).getPropertyValue('--tl-lente-scale')) || 1.2;
       const cx = lBox.left + lBox.width / 2;
       const cy = lBox.top + lBox.height / 2;
-      const tx = (cx - lBox.left) + scale * (tBox.left - cx);
-      const ty = (cy - lBox.top) + scale * (tBox.top - cy);
-      host.style.width = `${Math.round(tBox.width)}px`;
-      host.style.height = `${Math.round(tBox.height)}px`;
+      const ox = cx - tBox.left;
+      const oy = cy - tBox.top;
+      host.style.width = `${tBox.width}px`;
+      host.style.height = `${tBox.height}px`;
+      host.style.transformOrigin = `${ox}px ${oy}px`;
+      const tx = lBox.width / 2 - ox;
+      const ty = lBox.height / 2 - oy;
       host.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
     };
     const sync = () => {
@@ -284,46 +294,61 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       }
       return out;
     };
-    const pillHitsText = (pr) => {
-      const lente = col.querySelector('[data-testid="tl-mirino-lente"]');
-      if (lente) {
-        const r = lente.getBoundingClientRect();
-        const x = Math.max(0, Math.min(pr.right, r.right) - Math.max(pr.left, r.left));
-        const y = Math.max(0, Math.min(pr.bottom, r.bottom) - Math.max(pr.top, r.top));
-        if (x * y > 1) return true;
-      }
+    const area = (a, b) => {
+      const x = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+      const y = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      return x * y;
+    };
+    const pillHitsText = (pr, lr) => {
       for (const el of scroller.querySelectorAll(textSel)) {
         if (el.closest('[data-testid="tl-mirino"]')) continue;
         for (const r of textRects(el)) {
-          const x = Math.max(0, Math.min(pr.right, r.right) - Math.max(pr.left, r.left));
-          const y = Math.max(0, Math.min(pr.bottom, r.bottom) - Math.max(pr.top, r.top));
-          if (x * y > 1) return true;
+          const hit = area(pr, r);
+          if (hit <= 1) continue;
+          const ir = {
+            left: Math.max(pr.left, r.left),
+            top: Math.max(pr.top, r.top),
+            right: Math.min(pr.right, r.right),
+            bottom: Math.min(pr.bottom, r.bottom),
+          };
+          const covered = lr ? area(ir, lr) : 0;
+          if (hit - covered > 1) return true;
         }
       }
       return false;
     };
     const nudgePill = () => {
       const pill = col.querySelector('[data-testid="tl-mirino-pill"]');
-      if (!pill) return;
+      const lente = col.querySelector('[data-testid="tl-mirino-lente"]');
+      if (!pill || !lente) return;
       const s = scroller.getBoundingClientRect();
-      const shifts = [0];
-      for (let i = 1; i <= 16; i++) shifts.push(-8 * i, 8 * i);
-      const tryShifts = () => {
-        for (const y of shifts) {
-          pill.style.setProperty('--tl-pill-shift-y', `${y}px`);
-          const pr = pill.getBoundingClientRect();
-          if (pr.top < s.top + 4 || pr.bottom > s.bottom - 4) continue;
-          if (!pillHitsText(pr)) return y;
-        }
-        return null;
-      };
-      pill.classList.remove('is-end');
-      let chosen = tryShifts();
-      if (chosen == null) {
-        pill.classList.add('is-end');
-        chosen = tryShifts();
+      const cBox = col.getBoundingClientRect();
+      const l = lente.getBoundingClientRect();
+      let left = l.right - 8 - cBox.left;
+      pill.style.setProperty('--tl-pill-left', `${Math.round(left)}px`);
+      pill.style.setProperty('--tl-pill-shift-y', '0px');
+      let pr = pill.getBoundingClientRect();
+      if (pr.right > s.right - 6) {
+        left -= pr.right - (s.right - 6);
+        const minLeft = l.left - cBox.left;
+        left = Math.max(minLeft, left);
+        pill.style.setProperty('--tl-pill-left', `${Math.round(left)}px`);
+        pr = pill.getBoundingClientRect();
       }
-      pill.style.setProperty('--tl-pill-shift-y', `${chosen ?? 0}px`);
+      const maxShift = Math.max(8, Math.round((l.height + pr.height) / 2 - 2));
+      const shifts = [0];
+      for (let i = 4; i <= maxShift; i += 4) shifts.push(-i, i);
+      for (const y of shifts) {
+        pill.style.setProperty('--tl-pill-shift-y', `${y}px`);
+        const box = pill.getBoundingClientRect();
+        if (box.top < s.top + 4 || box.bottom > s.bottom - 4) continue;
+        const overlapY = Math.max(0, Math.min(box.bottom, l.bottom) - Math.max(box.top, l.top));
+        const overlapX = Math.max(0, Math.min(box.right, l.right) - Math.max(box.left, l.left));
+        const gapX = box.left > l.right ? box.left - l.right : box.right < l.left ? l.left - box.right : 0;
+        if (overlapY < 4 && gapX > 8 && overlapX < 4) continue;
+        if (!pillHitsText(box, l)) return;
+      }
+      pill.style.setProperty('--tl-pill-shift-y', '0px');
     };
     magnifyRef.current = { fill: fillClone, sync: syncMagnify };
     const onScroll = () => {
