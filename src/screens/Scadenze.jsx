@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { formatDate, formatEUR } from '../lib/quote.js';
 
 function formatEURMirino(value) {
@@ -210,8 +210,9 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       const sBox = scroller.getBoundingClientRect();
       const cBox = col.getBoundingClientRect();
       const mid = sBox.top + scroller.clientHeight * sightRatio();
-      col.style.setProperty('--tl-mirino-y', `${Math.round(mid - cBox.top)}px`);
       const cs = getComputedStyle(col);
+      const lenteH = parseFloat(cs.getPropertyValue('--tl-lente-size')) || 56;
+      col.style.setProperty('--tl-mirino-y', `${Math.round(mid - lenteH / 2 - cBox.top)}px`);
       const inset = parseFloat(cs.getPropertyValue('--tl-lente-axis-inset')) || 16;
       let lenteW = parseFloat(cs.getPropertyValue('--tl-lente-width')) || 128;
       const viewRight = Math.min(cBox.right, window.innerWidth) - cBox.left - 6;
@@ -231,142 +232,55 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
         }
         col.style.setProperty('--tl-lente-width', `${Math.round(lenteW)}px`);
       }
+      const glass = 'blur(14px) saturate(1.4)';
+      for (const el of col.querySelectorAll('.tl-lente, .tl-mirino-pill')) {
+        el.style.backdropFilter = glass;
+        el.style.webkitBackdropFilter = glass;
+      }
+      hideYearUnder();
+    };
+    const hideYearUnder = () => {
       const lente = col.querySelector('[data-testid="tl-mirino-lente"]');
-      if (lente) {
-        const lr = lente.getBoundingClientRect();
-        for (const el of track.querySelectorAll('.tl-year')) {
-          const text = el.querySelector('span:last-child');
-          const r = text ? text.getBoundingClientRect() : { left: 0, right: 0, top: 0, bottom: 0 };
-          const hit = Math.max(0, Math.min(r.right, lr.right) - Math.max(r.left, lr.left))
-            * Math.max(0, Math.min(r.bottom, lr.bottom) - Math.max(r.top, lr.top));
-          el.classList.toggle('is-under-lente', hit > 1);
-        }
+      if (!lente) return;
+      const lr = lente.getBoundingClientRect();
+      for (const el of track.querySelectorAll('.tl-year')) {
+        const text = el.querySelector('span:last-child');
+        const r = text ? text.getBoundingClientRect() : { left: 0, right: 0, top: 0, bottom: 0 };
+        const hit = Math.max(0, Math.min(r.right, lr.right) - Math.max(r.left, lr.left))
+          * Math.max(0, Math.min(r.bottom, lr.bottom) - Math.max(r.top, lr.top));
+        el.classList.toggle('is-under-lente', hit > 1);
       }
     };
-    const yearOfDay = (day) => {
-      const d = new Date(Number(day) || day);
-      return Number.isFinite(d.getTime()) ? d.getUTCFullYear() : NaN;
-    };
-    const yearBefore = (el) => {
-      let n = el;
-      while (n) {
-        if (n.classList && n.classList.contains('tl-year')) return Number(n.getAttribute('data-mirino-label'));
-        n = n.previousElementSibling;
-      }
-      return NaN;
+    const rowY = (el) => {
+      const dot = el.querySelector('.tli-dot');
+      const box = (dot || el).getBoundingClientRect();
+      return box.top + box.height / 2;
     };
     const sync = () => {
+      const y = sightY();
       const section = yearAtSight();
       const when = section ? String(section.year) : '';
-      const yearNum = section ? section.year : 0;
-      const sopra = [];
-      const oggiYear = yearBefore(oggiRef.current) || new Date().getFullYear();
-      const afterOggi = Number.isFinite(yearNum) && yearNum >= oggiYear;
+      const above = [];
+      const oggiEl = oggiRef.current;
+      const afterOggi = !!(oggiEl && rowY(oggiEl) <= y + 2);
       for (const el of track.querySelectorAll('.tli')) {
+        if (rowY(el) > y + 2) continue;
         const day = el.getAttribute('data-day');
-        const y = Number.isFinite(yearOfDay(day)) ? yearOfDay(day) : yearBefore(el);
-        if (!Number.isFinite(y) || y > yearNum) continue;
         const g = days.find((d) => String(d.day) === String(day) || Number(d.day) === Number(day));
-        if (g) sopra.push(...g.items);
+        if (g) above.push(...g.items);
       }
-      const somma = sommaSopraMirino(sopra, afterOggi);
+      const somma = sommaSopraMirino(above, afterOggi);
       const key = `${somma.incassato}|${somma.daRitirare}|${somma.inArrivo}|${somma.count}|${afterOggi}|${when}`;
       if (key === lastKey) return;
       lastKey = key;
       setMirino({ ...somma, when });
     };
-    const textSel = '.tli-name, .tli-meta, .tli-amt, .tli-date, .tli-rit-date, .tl-oggi-lab, .tl-year > span:last-child, .tl-month > span:last-child, .tli-head .pill';
-    const textRects = (el) => {
-      const out = [];
-      const walk = (n) => {
-        if (n.nodeType === 3) {
-          if (!n.textContent.trim()) return;
-          const range = document.createRange();
-          range.selectNodeContents(n);
-          for (const r of range.getClientRects()) {
-            if (r.width > 1 && r.height > 1) out.push(r);
-          }
-        } else if (n.nodeType === 1) {
-          for (const c of n.childNodes) walk(c);
-        }
-      };
-      walk(el);
-      if (!out.length) {
-        const r = el.getBoundingClientRect();
-        if (r.width > 1 && r.height > 1) out.push(r);
-      }
-      return out;
-    };
-    const area = (a, b) => {
-      const x = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
-      const y = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-      return x * y;
-    };
-    const pillHitsText = (pr, lr) => {
-      for (const el of scroller.querySelectorAll(textSel)) {
-        if (el.closest('[data-testid="tl-mirino"]')) continue;
-        for (const r of textRects(el)) {
-          const hit = area(pr, r);
-          if (hit <= 1) continue;
-          const ir = {
-            left: Math.max(pr.left, r.left),
-            top: Math.max(pr.top, r.top),
-            right: Math.min(pr.right, r.right),
-            bottom: Math.min(pr.bottom, r.bottom),
-          };
-          const covered = lr ? area(ir, lr) : 0;
-          if (hit - covered > 1) return true;
-        }
-      }
-      return false;
-    };
-    const nudgePill = () => {
-      const pill = col.querySelector('[data-testid="tl-mirino-pill"]');
-      const lente = col.querySelector('[data-testid="tl-mirino-lente"]');
-      if (!pill || !lente) return;
-      const s = scroller.getBoundingClientRect();
-      const cBox = col.getBoundingClientRect();
-      const l = lente.getBoundingClientRect();
-      const alignRight = () => {
-        const pr = pill.getBoundingClientRect();
-        let left = l.right - 12 - cBox.left;
-        const minLeft = 4;
-        const maxLeft = s.right - cBox.left - 6 - pr.width;
-        left = Math.max(minLeft, Math.min(left, Math.max(minLeft, maxLeft)));
-        pill.style.setProperty('--tl-pill-left', `${Math.round(left)}px`);
-      };
-      const tryWhere = (where) => {
-        pill.classList.toggle('is-below', where === 'below');
-        pill.classList.toggle('is-on', where === 'on');
-        pill.classList.toggle('is-above', where === 'above');
-        alignRight();
-        const base = pill.getBoundingClientRect();
-        const shifts = [0];
-        for (let i = 16; i <= 96; i += 16) shifts.push(-i);
-        for (const dx of shifts) {
-          pill.style.setProperty('--tl-pill-left', `${Math.round(base.left - cBox.left + dx)}px`);
-          const box = pill.getBoundingClientRect();
-          if (box.left < s.left + 2 || box.right > s.right - 2) continue;
-          if (box.top < s.top + 2 || box.bottom > s.bottom - 2) continue;
-          const gapY = box.top > l.bottom ? box.top - l.bottom : box.bottom < l.top ? l.top - box.bottom : 0;
-          const overlapX = Math.max(0, Math.min(box.right, l.right) - Math.max(box.left, l.left));
-          if (gapY > 8 || overlapX < 8) continue;
-          if (!pillHitsText(box, l)) return true;
-        }
-        return false;
-      };
-      if (tryWhere('on') || tryWhere('above') || tryWhere('below')) return;
-      pill.classList.remove('is-below', 'is-above');
-      pill.classList.add('is-on');
-      alignRight();
-    };
     const onScroll = () => {
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
-        place();
+        hideYearUnder();
         sync();
-        nudgePill();
       });
     };
     const onResize = () => {
@@ -376,13 +290,11 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
         ensureSightPad(scroller);
         place();
         sync();
-        nudgePill();
       });
     };
     ensureSightPad(scroller);
     place();
     sync();
-    nudgePill();
     scroller.addEventListener('scroll', onScroll, { passive: true });
     const ro = new ResizeObserver(onResize);
     ro.observe(scroller);
@@ -394,6 +306,15 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       ro.disconnect();
     };
   }, [nodes, days]);
+
+  useEffect(() => {
+    const tot = colRef.current?.querySelector('[data-testid="tl-mirino-totale"]');
+    if (!tot) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    tot.classList.remove('is-tick');
+    void tot.offsetWidth;
+    tot.classList.add('is-tick');
+  }, [mirino.count, mirino.totale]);
 
   return (
     <div className="screen screen-enter screen-pin">
@@ -563,6 +484,8 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
             data-testid="tl-mirino"
             data-era={mirino.afterOggi ? 'future' : 'past'}
             data-year={mirino.when || ''}
+            data-count={String(mirino.count)}
+            data-totale={String(mirino.totale)}
           >
             <div className="tl-lente" data-testid="tl-mirino-lente" aria-hidden="true">
               <span className="tl-lente-anno" data-testid="tl-mirino-anno">{mirino.when}</span>
@@ -572,7 +495,7 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
             <div className="tl-mirino-pill" data-testid="tl-mirino-pill" aria-live="polite">
               {mirino.when ? <span className="tl-mirino-when" data-testid="tl-mirino-when">{mirino.when}</span> : null}
               <span className="tl-mirino-row">
-                <span className="tl-mirino-tot" data-testid="tl-mirino-totale">
+                <span className="tl-mirino-tot" data-testid="tl-mirino-totale" data-count={String(mirino.count)} data-value={String(mirino.totale)}>
                   {mirino.count === 0
                     ? 'Nessuno'
                     : `${formatEURMirino(mirino.totale)} · ${mirino.count}`}
