@@ -1090,17 +1090,17 @@ h1.title, .title-lg {
   z-index: 4;
   pointer-events: none;
   height: var(--tl-lente-size);
-  transform: translateY(-50%);
+  transform: none;
   overflow: visible;
 }
 .tl-lente {
   position: absolute;
   left: var(--tl-lente-left, 8px);
-  top: 50%;
+  top: 0;
   width: var(--tl-lente-width, var(--tl-lente-size));
-  height: var(--tl-lente-size);
-  transform: translateY(-50%);
-  border-radius: 999px;
+  height: 100%;
+  transform: none;
+  border-radius: var(--tl-lente-radius, 22px);
   overflow: hidden;
   box-sizing: border-box;
   background: var(--bg-0);
@@ -1124,7 +1124,7 @@ h1.title, .title-lg {
   isolation: isolate;
   transform: translateZ(0);
   background: var(--bg-0);
-  clip-path: inset(0 round 999px);
+  clip-path: inset(0 round var(--tl-lente-radius, 22px));
 }
 .tl-lente-clone {
   position: absolute;
@@ -1158,7 +1158,7 @@ h1.title, .title-lg {
 .tl-mirino-tacca {
   position: absolute;
   left: var(--tl-mirino-x, var(--tl-axis));
-  top: 50%;
+  top: var(--tl-tacca-y, 50%);
   width: 2px;
   height: 2px;
   transform: translate(-50%, -50%);
@@ -1167,11 +1167,11 @@ h1.title, .title-lg {
 }
 .tl-mirino-pill {
   position: absolute;
-  left: var(--tl-pill-left, calc(var(--tl-lente-left, 8px) + var(--tl-lente-width) - 8px));
+  left: var(--tl-pill-left, auto);
   right: auto;
-  top: 50%;
+  top: 0;
   width: max-content;
-  max-width: min(240px, calc(100% - var(--tl-pill-left, 72px) - 8px));
+  max-width: none;
   height: 22px;
   box-sizing: border-box;
   padding: 0 8px;
@@ -1188,8 +1188,17 @@ h1.title, .title-lg {
   font-weight: var(--fw-medium);
   letter-spacing: var(--ls-ui);
   line-height: 1;
-  transform: translateY(calc(-50% + var(--tl-pill-shift-y, 0px)));
+  transform: translateY(calc(-100% + 16px));
   z-index: 3;
+  white-space: nowrap;
+}
+.tl-mirino-pill.is-below {
+  top: 100%;
+  transform: translateY(-16px);
+}
+.tl-mirino-pill.is-on {
+  top: 4px;
+  transform: none;
 }
 .tl-mirino.is-future .tl-mirino-pill,
 .tl-mirino-pill.is-future {
@@ -1229,9 +1238,8 @@ h1.title, .title-lg {
   font-weight: var(--fw-bold);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
+  overflow: visible;
+  flex-shrink: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   .tl-lente, .tl-lente-glass, .tl-mirino-pill { transition: none; }
