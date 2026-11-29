@@ -124,7 +124,15 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
                     data-testid={`scadenza-giorno-${g.day}`}
                     data-count={g.count}
                   >
-                    <span className="tli-dot" aria-hidden="true" />
+                    {onlyRit ? (
+                      <span className="tli-mark" data-testid="tli-mark-ritirato" aria-hidden="true">
+                        <svg viewBox="0 0 12 12">
+                          <path d="M2.4 6.3 5 8.8 9.6 3.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </span>
+                    ) : (
+                      <span className="tli-dot" aria-hidden="true" />
+                    )}
                     {onlyRit ? (
                       <div className="tli-ritirati">
                         {g.items.map((e) => (
