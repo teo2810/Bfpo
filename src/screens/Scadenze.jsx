@@ -11,6 +11,51 @@ function dateRitiro(e) {
   return ritiro || scad || 'Ritirato';
 }
 
+
+function closestScroller(el) {
+  return el.closest('[data-testid="list-scroll"]') || el.closest('.screen-scroll');
+}
+
+function lastPastMonth(oggiEl) {
+  let node = oggiEl.previousElementSibling;
+  while (node) {
+    if (node.classList.contains('tl-month') && !node.classList.contains('is-current')) return node;
+    node = node.previousElementSibling;
+  }
+  return null;
+}
+
+function ensureEndPad(scroller, targetScroll) {
+  const spacer = scroller.querySelector('[data-testid="tl-end-pad"]');
+  if (!spacer) return;
+  const maxWithout = scroller.scrollHeight - spacer.offsetHeight - scroller.clientHeight;
+  const extra = Math.max(0, Math.ceil(targetScroll - maxWithout));
+  if (Math.abs(spacer.offsetHeight - extra) > 1) spacer.style.height = `${extra}px`;
+}
+
+/** Allinea Oggi nella parte alta dello scroller, con l'ultimo mese passato appena visibile in cima. Instant, no smooth. */
+function alignOggi(oggiEl) {
+  const scroller = closestScroller(oggiEl);
+  if (!scroller) return;
+  const anchor = lastPastMonth(oggiEl) || oggiEl;
+  const pad = 16;
+  const sTop = scroller.getBoundingClientRect().top;
+  const targetScroll = scroller.scrollTop + (anchor.getBoundingClientRect().top - sTop - pad);
+  ensureEndPad(scroller, Math.max(0, targetScroll));
+  scroller.scrollTop = Math.max(0, targetScroll);
+  const s = scroller.getBoundingClientRect();
+  const o = oggiEl.getBoundingClientRect();
+  const minTop = s.top + 8;
+  const lowerBand = s.top + scroller.clientHeight * 0.72;
+  const visibleBottom = s.top + scroller.clientHeight;
+  if (o.top < minTop) {
+    scroller.scrollTop += o.top - minTop;
+  } else if (o.bottom > visibleBottom - 8 || o.top > lowerBand) {
+    const target = s.top + Math.min(140, scroller.clientHeight * 0.28);
+    scroller.scrollTop += o.top - target;
+  }
+}
+
 export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
   const now = useMemo(() => new Date(), [bonds]);
   const items = useMemo(() => buildTimeline(bonds, now), [bonds, now]);
@@ -42,10 +87,46 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
   useLayoutEffect(() => {
     const el = oggiRef.current;
     if (!el) return;
-    const id = requestAnimationFrame(() => {
-      el.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    const scroller = closestScroller(el);
+    if (!scroller) return;
+    let cancelled = false;
+    let locked = false;
+    const lock = () => { locked = true; };
+    const run = () => {
+      if (cancelled || locked) return;
+      alignOggi(el);
+    };
+    run();
+    const raf1 = requestAnimationFrame(() => {
+      if (cancelled || locked) return;
+      run();
+      requestAnimationFrame(run);
     });
-    return () => cancelAnimationFrame(id);
+    document.fonts?.ready?.then(() => {
+      if (cancelled || locked) return;
+      run();
+      requestAnimationFrame(run);
+    });
+    const ro = new ResizeObserver(run);
+    ro.observe(scroller);
+    if (trackRef.current) ro.observe(trackRef.current);
+    const stop = window.setTimeout(() => {
+      lock();
+      ro.disconnect();
+    }, 1600);
+    scroller.addEventListener('wheel', lock, { passive: true });
+    scroller.addEventListener('touchstart', lock, { passive: true });
+    scroller.addEventListener('pointerdown', lock);
+    return () => {
+      cancelled = true;
+      lock();
+      cancelAnimationFrame(raf1);
+      window.clearTimeout(stop);
+      ro.disconnect();
+      scroller.removeEventListener('wheel', lock);
+      scroller.removeEventListener('touchstart', lock);
+      scroller.removeEventListener('pointerdown', lock);
+    };
   }, [nodes]);
 
   return (
@@ -205,6 +286,7 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
               })}
               </ol>
             </div>
+            <div className="tl-end-pad" data-testid="tl-end-pad" aria-hidden="true" />
           </div>
         </div>
       )}

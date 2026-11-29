@@ -1072,6 +1072,11 @@ h1.title, .title-lg {
   border-color: var(--petrol);
   box-shadow: none;
 }
+.tl-end-pad {
+  height: 0;
+  flex-shrink: 0;
+  pointer-events: none;
+}
 .tl-oggi-lab {
   margin-left: 0;
   font-size: var(--fs-ui);
