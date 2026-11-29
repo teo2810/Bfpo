@@ -52,7 +52,9 @@
   --tl-gutter: var(--space-1);
   --tl-col: 24px;
   --tl-dot: 12px;
-  --tl-mark: 10px;
+  --tl-dot-today: 8px;
+  --tl-dot-yellow: #e6c34a;
+  --tl-dot-ritirato: #9a968f;
   --tl-rail: 2px;
   --tl-axis: calc(var(--tl-gutter) + var(--tl-col) / 2);
   --hero-min-h: 198px;
