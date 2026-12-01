@@ -1207,7 +1207,6 @@ h1.title, .title-lg {
 }
 .tl-mirino.is-past .tl-lente-sum,
 .tl-mirino.is-past .tl-mirino-tot { color: var(--tl-year-past); }
-.tl-year.is-under-lente > span:last-child { visibility: hidden; }
 .tl-lente-glass {
   position: absolute;
   inset: 0;
@@ -1266,6 +1265,15 @@ h1.title, .title-lg {
 }
 .tl-mirino-tot.is-tick {
   animation: tl-tot-tick 220ms var(--ease-out);
+}
+/* v32: il cambio d'anno nella lente è una dissolvenza breve (solo opacità), mai uno scatto. */
+@keyframes tl-anno-in {
+  from { opacity: 0.5; }
+  to { opacity: 1; }
+}
+.tl-lente-anno { animation: tl-anno-in 160ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  .tl-lente-anno { animation: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tl-lente, .tl-lente-glass, .tl-lente-anno, .tl-lente-sum { transition: none; }

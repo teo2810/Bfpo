@@ -251,7 +251,6 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
         el.style.backdropFilter = glass;
         el.style.webkitBackdropFilter = glass;
       }
-      hideYearUnder();
       syncFrost();
     };
     const frostCss = () => {
@@ -283,9 +282,6 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
           el.removeAttribute('data-testid');
           el.removeAttribute('id');
         }
-        for (const el of clone.querySelectorAll('.tl-year')) {
-          el.style.visibility = 'hidden';
-        }
         clone.classList.add('tl-frost-clone');
         root.appendChild(clone);
         inner.dataset.cloned = n;
@@ -314,19 +310,32 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
     };
     const syncFrost = () => {
       fillFrost(col.querySelector('[data-testid="tl-mirino-lente"]'));
+      mixYearsUnder();
     };
     frostRef.current = syncFrost;
-    const hideYearUnder = () => {
+    // v32: l'anno della timeline NON si nasconde mai. Sotto la lente la copia sfocata dell'etichetta
+    // sfuma in modo continuo con la distanza dal centro della lente (nessun on/off): al bordo si vede
+    // entrare nel vetro, al centro resta solo l'anno nitido della lente.
+    const YEAR_FADE_IN = 8; // px dal centro: copia sfocata trasparente
+    const YEAR_FADE_OUT = 44; // px dal centro: copia sfocata piena
+    const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+    const mixYearsUnder = () => {
       const lente = col.querySelector('[data-testid="tl-mirino-lente"]');
-      if (!lente) return;
+      const root = lente && frostRoots.get(lente.querySelector('[data-frost-inner]'));
+      const clone = root?.querySelector('.tl-frost-clone');
+      if (!lente || !clone) return;
       const lr = lente.getBoundingClientRect();
-      for (const el of track.querySelectorAll('.tl-year')) {
-        const text = el.querySelector('span:last-child');
-        const r = text ? text.getBoundingClientRect() : { left: 0, right: 0, top: 0, bottom: 0 };
-        const hit = Math.max(0, Math.min(r.right, lr.right) - Math.max(r.left, lr.left))
-          * Math.max(0, Math.min(r.bottom, lr.bottom) - Math.max(r.top, lr.top));
-        el.classList.toggle('is-under-lente', hit > 1);
-      }
+      const cy = lr.top + lr.height / 2;
+      const real = track.querySelectorAll('.tl-year');
+      const copies = clone.querySelectorAll('.tl-year');
+      real.forEach((el, i) => {
+        const text = el.querySelector('span:last-child') || el;
+        const r = text.getBoundingClientRect();
+        const d = Math.abs(r.top + r.height / 2 - cy);
+        const op = smooth((d - YEAR_FADE_IN) / (YEAR_FADE_OUT - YEAR_FADE_IN));
+        if (copies[i]) copies[i].style.opacity = op.toFixed(3);
+        el.dataset.lenteMix = (1 - op).toFixed(3);
+      });
     };
     const rowY = (el) => {
       const dot = el.querySelector('.tli-dot');
@@ -356,7 +365,6 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
-        hideYearUnder();
         syncFrost();
         sync();
       });
@@ -592,7 +600,7 @@ export default function Scadenze({ bonds, onOpenBond, onGoAdd }) {
                 <div className="tl-lente-frost-inner" data-frost-inner="" />
               </div>
               <div className="tl-lente-body">
-                <span className="tl-lente-anno" data-testid="tl-mirino-anno">{mirino.when}</span>
+                <span className="tl-lente-anno" data-testid="tl-mirino-anno" key={mirino.when}>{mirino.when}</span>
                 <span className="tl-lente-sum" data-testid="tl-mirino-sum" aria-live="polite">
                   <span className="tl-mirino-tot" data-testid="tl-mirino-totale" data-count={String(mirino.count)} data-value={String(mirino.totale)}>
                     {formatMirinoSumLine(mirino, sumBudget)}
